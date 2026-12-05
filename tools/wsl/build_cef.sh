@@ -66,7 +66,7 @@ docker build -t "$IMAGE" "$IMAGE_CONTEXT"
 
 # --- 2. Work directory ---------------------------------------------------------------------------
 
-# Mounted as the home directory of the container user appuser (uid 999), which needs to write to it.
+# Mounted as the home directory of the container user appuser, which needs to write to it.
 WORK="$BROWSERVICE_WSL_DIR/cef-$ARCH"
 TARBALL="patched_cef_$ARCH.tar.bz2"
 mkdir -p "$WORK"

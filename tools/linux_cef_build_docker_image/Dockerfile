@@ -1,4 +1,7 @@
-FROM debian:bullseye
+# Debian 12: Debian 11 (bullseye) reached its end of life in August 2026, and its security updates
+# can no longer be downloaded. The CEF build uses Chromium's own sysroot, so the distribution here
+# does not affect which systems the built CEF runs on.
+FROM debian:bookworm
 
 # Dockerfile from
 # https://magpcss.org/ceforum/viewtopic.php?f=7&t=17776&p=46448#p54107
@@ -20,6 +23,8 @@ RUN chmod +x /app/install/*.sh && \
 # Continue to the default entrypoint as a non-root user.
 # This isn't strictly required since the `build-in-docker` script will run with
 # the `--user` command-line argument, but it adds safety by default.
-RUN groupadd -g 999 appuser && \
-    useradd -r -u 999 -g appuser appuser
+# (No fixed uid/gid: on Debian 12, gid 999 is taken by an installed package. The build directory is
+# writable for all, see tools/wsl/build_cef.sh.)
+RUN groupadd -r appuser && \
+    useradd -r -g appuser appuser
 USER appuser
