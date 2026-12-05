@@ -1,6 +1,6 @@
 # Building Browservice
 
-This file contains building instructions for Linux. For building on Windows, see the `README.md` file in the `winbuild` directory.
+This file contains building instructions for Linux. For building on Windows, see the `README.md` file in the `winbuild` directory. To build the Linux version on a Windows machine using WSL2, see [tools/wsl/README.md](tools/wsl/README.md).
 
 ## Obtaining patched CEF
 
