@@ -1,18 +1,22 @@
 #!/bin/bash
 # Installs the packages needed to build (and run) Browservice in WSL.
 # Targets Ubuntu 24.04 or newer (package names with the t64 suffix). Must run as root:
-#   wsl -u root -- bash tools/wsl/install_deps.sh [--accept-mscorefonts-eula]
+#   wsl -u root -- bash tools/wsl/install_deps.sh [--accept-mscorefonts-eula] [--docker USER]
 #
 # --accept-mscorefonts-eula: also install ttf-mscorefonts-installer (Verdana is needed at runtime
 # for the Browservice UI text), accepting the Microsoft core fonts EULA non-interactively.
+# --docker USER: also install Docker (needed for building the patched CEF and Docker images) and
+# add USER to the docker group. Requires systemd in WSL ([boot] systemd=true in /etc/wsl.conf).
 
 set -euo pipefail
 
 FONTS=0
-for arg in "$@"; do
-    case "$arg" in
-        --accept-mscorefonts-eula) FONTS=1 ;;
-        *) echo "ERROR: unknown argument '$arg'" >&2; exit 1 ;;
+DOCKER_USER=""
+while [ $# -gt 0 ]; do
+    case "$1" in
+        --accept-mscorefonts-eula) FONTS=1; shift ;;
+        --docker) DOCKER_USER="${2:-}"; shift 2 || { echo "ERROR: --docker needs a user name" >&2; exit 1; } ;;
+        *) echo "ERROR: unknown argument '$1'" >&2; exit 1 ;;
     esac
 done
 
@@ -39,8 +43,19 @@ if [ "$FONTS" = "1" ]; then
     PACKAGES+=(ttf-mscorefonts-installer)
 fi
 
+if [ -n "$DOCKER_USER" ]; then
+    id "$DOCKER_USER" >/dev/null || { echo "ERROR: unknown user '$DOCKER_USER'" >&2; exit 1; }
+    PACKAGES+=(docker.io docker-buildx docker-compose-v2)
+fi
+
 apt-get update
 apt-get install -y --no-install-recommends "${PACKAGES[@]}"
+
+if [ -n "$DOCKER_USER" ]; then
+    usermod -aG docker "$DOCKER_USER"
+    systemctl enable --now docker
+    echo "Docker installed; '$DOCKER_USER' is in the docker group (takes effect in new WSL sessions)"
+fi
 
 if [ "$FONTS" = "1" ] && ! [ -f /usr/share/fonts/truetype/msttcorefonts/Verdana.ttf ]; then
     echo "WARNING: Verdana.ttf is missing; the ttf-mscorefonts-installer download probably failed." >&2

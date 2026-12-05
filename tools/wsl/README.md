@@ -16,6 +16,14 @@ again (and its wrapper rebuilt) only when the CEF tarball changes.
 
 - WSL2 with Ubuntu 24.04 or newer (tested with Ubuntu 26.04)
 - The build dependencies, which `install_deps.sh` installs (see below)
+- For building the patched CEF: more memory for WSL than the default half of the host's RAM. On a
+  host with 32 GB, put this in `%UserProfile%\.wslconfig`, then run `wsl --shutdown`:
+
+  ```ini
+  [wsl2]
+  memory=28GB
+  swap=32GB
+  ```
 
 ## Usage (from PowerShell in the working copy)
 
@@ -26,6 +34,10 @@ again (and its wrapper rebuilt) only when the CEF tarball changes.
 # Also install the MS core fonts (Verdana is needed at runtime for the Browservice UI); this accepts
 # the Microsoft core fonts EULA on your behalf
 .\tools\wsl\build.ps1 -InstallDeps -AcceptMsFontsEula
+
+# Also install Docker in WSL (needed for building the patched CEF and Docker images); adds your WSL
+# user to the docker group. Requires systemd in WSL ([boot] systemd=true in /etc/wsl.conf)
+.\tools\wsl\build.ps1 -InstallDeps -WithDocker
 
 # Incremental release build -> out\linux-x86_64-release\
 .\tools\wsl\build.ps1

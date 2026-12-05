@@ -4,6 +4,7 @@
 
 .EXAMPLE
     .\tools\wsl\build.ps1 -InstallDeps          # first time: install build dependencies in WSL, then build
+    .\tools\wsl\build.ps1 -InstallDeps -WithDocker   # also install Docker (CEF build, Docker images)
     .\tools\wsl\build.ps1                       # incremental release build
     .\tools\wsl\build.ps1 -Config debug -Package
     .\tools\wsl\build.ps1 -Cef C:\cef\patched_cef_x86_64.tar.bz2
@@ -22,6 +23,8 @@ param(
     [switch]$InstallDeps,
     # With -InstallDeps: also install the MS core fonts (Verdana, needed at runtime), accepting their EULA.
     [switch]$AcceptMsFontsEula,
+    # With -InstallDeps: also install Docker in WSL and add the default WSL user to the docker group.
+    [switch]$WithDocker,
     # WSL distribution to use (default: the default distribution).
     [string]$Distro
 )
@@ -51,6 +54,10 @@ $scriptsWsl = ConvertTo-WslPath $PSScriptRoot
 if ($InstallDeps) {
     $depArgs = @('-u', 'root', '--exec', 'bash', "$scriptsWsl/install_deps.sh")
     if ($AcceptMsFontsEula) { $depArgs += '--accept-mscorefonts-eula' }
+    if ($WithDocker) {
+        $wslUser = (& wsl.exe @wslBase --exec whoami | Select-Object -First 1).Trim()
+        $depArgs += @('--docker', $wslUser)
+    }
     Invoke-Wsl $depArgs
 }
 
