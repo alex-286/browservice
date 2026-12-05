@@ -19,19 +19,38 @@ def fail(msg):
 def log(msg):
     print("--- " + msg, file=sys.stderr)
 
-def run():
-    if len(sys.argv) not in [4, 6]:
-        fail("Usage: python build_cef.py <build directory> <output file> <architecture> [<branch> <commit>]")
+USAGE = """\
+Usage: python build_patched_cef.py [--resume] [--check-only] <build directory> <output file> <architecture> [<branch> <commit>]
 
-    build_dir = sys.argv[1]
-    output_path = sys.argv[2]
-    arch = sys.argv[3]
+  --resume      Continue in an existing build directory (e.g. after --check-only, an interrupted
+                build or a changed patch) instead of starting from scratch. Keeps the checkout and
+                the build outputs; the Browservice patches are re-applied to the original files.
+  --check-only  Check out CEF and Chromium, apply the Browservice patches and compile only the
+                patched source files, then stop. Takes a fraction of the full build time and
+                catches patches that no longer fit the Chromium version. Continue with --resume.
+                No output file is written."""
+
+def run():
+    flags = [arg for arg in sys.argv[1:] if arg.startswith("--")]
+    args = [arg for arg in sys.argv[1:] if not arg.startswith("--")]
+    for flag in flags:
+        if flag not in ["--resume", "--check-only"]:
+            fail(f"Unknown option '{flag}'\n" + USAGE)
+    resume = "--resume" in flags
+    check_only = "--check-only" in flags
+
+    if len(args) not in [3, 5]:
+        fail(USAGE)
+
+    build_dir = args[0]
+    output_path = args[1]
+    arch = args[2]
 
     branch = DEFAULT_BRANCH
     commit = DEFAULT_COMMIT
-    if len(sys.argv) > 4:
-        branch = sys.argv[4]
-        commit = sys.argv[5]
+    if len(args) > 3:
+        branch = args[3]
+        commit = args[4]
 
     for (name, value, chars, length) in [("branch", branch, "0123456789", 4), ("commit", commit, "0123456789abcdef", 7)]:
         for c in value:
@@ -43,18 +62,20 @@ def run():
 
     build_dir = os.path.abspath(build_dir)
 
-    if os.path.exists(build_dir):
-        fail(f"Given build dir path '{build_dir}' already exists")
+    resuming = resume and os.path.isdir(build_dir)
+    if os.path.exists(build_dir) and not resuming:
+        fail(f"Given build dir path '{build_dir}' already exists (use --resume to continue in it)")
     if len(build_dir) > 20:
         fail(f"Given build dir path '{build_dir}' is longer than 20 characters, which may cause issues")
 
-    if os.path.exists(output_path):
-        fail(f"Given output file path '{output_path}' already exists")
-    output_path_parent = os.path.dirname(output_path)
-    if output_path_parent == "":
-        output_path_parent = "."
-    if not os.path.isdir(output_path_parent):
-        fail(f"The parent path '{output_path_parent}' of given output file path '{output_path}' is not a directory")
+    if not check_only:
+        if os.path.exists(output_path):
+            fail(f"Given output file path '{output_path}' already exists")
+        output_path_parent = os.path.dirname(output_path)
+        if output_path_parent == "":
+            output_path_parent = "."
+        if not os.path.isdir(output_path_parent):
+            fail(f"The parent path '{output_path_parent}' of given output file path '{output_path}' is not a directory")
 
     os_type = platform.system()
     if os_type not in ["Windows", "Linux"]:
@@ -64,12 +85,17 @@ def run():
     if arch not in supported_archs:
         fail(f"Architecture '{arch}' not supported (supported values: {', '.join(supported_archs)})")
 
-    log(f"Creating build dir '{build_dir}'")
-    os.mkdir(build_dir)
-
     automate_git_path = os.path.join(build_dir, "automate-git.py")
-    log(f"Downloading CEF automate-git.py to '{automate_git_path}'")
-    urllib.request.urlretrieve("https://bitbucket.org/chromiumembedded/cef/raw/master/tools/automate/automate-git.py", automate_git_path)
+    if resuming:
+        log(f"Resuming in existing build dir '{build_dir}'")
+    else:
+        log(f"Creating build dir '{build_dir}'")
+        os.mkdir(build_dir)
+    if resuming and os.path.exists(automate_git_path):
+        log(f"Using the CEF automate-git.py downloaded earlier: '{automate_git_path}'")
+    else:
+        log(f"Downloading CEF automate-git.py to '{automate_git_path}'")
+        urllib.request.urlretrieve("https://bitbucket.org/chromiumembedded/cef/raw/master/tools/automate/automate-git.py", automate_git_path)
 
     patcher_path = os.path.join(build_dir, "browservice_cef_patcher.py")
     log(f"Installing script for applying Browservice-specific CEF/Chromium patches to '{patcher_path}'")
@@ -80,9 +106,14 @@ def run():
     log(f"Creating patched automate-git.py script '{patched_automate_git_path}' that will apply browservice_cef_patcher.py before building CEF")
     with open(automate_git_path) as fp:
         automate_git_script = fp.read()
+    # The patches are applied after CEF has generated the build files and right before the build;
+    # check_only_compile() then stops automate-git.py after compiling the patched files if
+    # BROWSERVICE_CHECK_ONLY=1.
     patched_automate_git_script = automate_git_script.replace(
-        "# Build using autoninja for automatic `-j (#cores)` configuration.",
-        "import browservice_cef_patcher; browservice_cef_patcher.run(cef_src_dir)\n\n# Build using autoninja for automatic `-j (#cores)` configuration."
+        "  # Build using autoninja for automatic `-j (#cores)` configuration.",
+        "  import browservice_cef_patcher; browservice_cef_patcher.run(cef_src_dir)\n"
+        "  browservice_cef_patcher.check_only_compile(run, chromium_src_dir, os.path.join('out', get_build_directory_name(False)))\n\n"
+        "  # Build using autoninja for automatic `-j (#cores)` configuration."
     )
     if patched_automate_git_script == automate_git_script:
         fail("Patching automate-git.py script failed")
@@ -95,13 +126,18 @@ def run():
         "--download-dir=" + build_dir,
         "--branch=" + branch,
         "--checkout=" + commit,
-        "--force-clean",
         "--build-target=cefsimple",
         "--no-debug-build",
         "--no-chromium-history"
     ]
+    if resuming:
+        # Keep the checkout and the outputs; build even though the checkout did not change.
+        cmd.append("--force-build")
+    else:
+        cmd.append("--force-clean")
     env = {
-        "CEF_ARCHIVE_FORMAT": "tar.bz2"
+        "CEF_ARCHIVE_FORMAT": "tar.bz2",
+        "BROWSERVICE_CHECK_ONLY": "1" if check_only else "0"
     }
 
     if os_type == "Windows":
@@ -130,6 +166,11 @@ def run():
 
     log(f"Building CEF using command {cmd} and environment variables {env}")
     subprocess.check_call(cmd, env={**os.environ, **env})
+
+    if check_only:
+        log("Check successful: the Browservice patches apply and the patched files compile")
+        log(f"Continue with the full build using --resume and the same build dir '{build_dir}'")
+        return 0
 
     binary_distrib_dir = os.path.join(build_dir, "chromium", "src", "cef", "binary_distrib")
     log(f"Build successful, locating output file in '{binary_distrib_dir}'")
@@ -468,6 +509,7 @@ FontRenderParams GetFontRenderParams(const FontRenderParamsQuery& query, std::st
 
 # Hack to fix compilation issue
 CSTRING_BUILDER_CC_HEADER_CODE = b"""\
+// Browservice: add missing include.
 #include <limits>
 
 """
@@ -486,6 +528,22 @@ def fail(msg):
 
 def log(msg):
     print("--- " + msg, file=sys.stderr)
+
+def read_original(path):
+    # Returns the unpatched contents of a file that the patches augment (instead of replacing), so
+    # that patching again (build_patched_cef.py --resume) gives the same result. The original is
+    # saved next to the file on the first run.
+    backup_path = path + ".browservice-orig"
+    with open(path, "rb") as fp:
+        code = fp.read()
+    if b"Browservice" in code:
+        if not os.path.exists(backup_path):
+            fail(f"'{path}' is already patched, but its original '{backup_path}' is missing")
+        with open(backup_path, "rb") as fp:
+            return fp.read()
+    with open(backup_path, "wb") as fp:
+        fp.write(code)
+    return code
 
 def run(cef_src_dir):
     log(f"Applying Browservice-specific CEF/Chromium patches to '{cef_src_dir}' and its parent directory")
@@ -509,8 +567,7 @@ def run(cef_src_dir):
     for platform in ["win", "linux"]:
         font_render_params_cc_path = os.path.join(cef_src_dir, "..", "ui", "gfx", "font_render_params_" + platform + ".cc")
         log(f"Augmenting '{font_render_params_cc_path}' with the Browservice font render params override")
-        with open(font_render_params_cc_path, "rb") as fp:
-            old_code = fp.read()
+        old_code = read_original(font_render_params_cc_path)
         with open(font_render_params_cc_path, "wb") as fp:
             fp.write(""" + embed(FONT_RENDER_PARAMS_OVERRIDE_HEADER_CC_CODE) + """)
             fp.write(old_code)
@@ -518,13 +575,34 @@ def run(cef_src_dir):
 
     cstring_builder_cc_path = os.path.join(cef_src_dir, "..", "base", "allocator", "partition_allocator", "src", "partition_alloc", "partition_alloc_base", "strings", "cstring_builder.cc")
     log(f"Adding missing include to '{cstring_builder_cc_path}'")
-    with open(cstring_builder_cc_path, "rb") as fp:
-        old_code = fp.read()
+    old_code = read_original(cstring_builder_cc_path)
     with open(cstring_builder_cc_path, "wb") as fp:
         fp.write(""" + embed(CSTRING_BUILDER_CC_HEADER_CODE) + """)
         fp.write(old_code)
 
     log("Browservice-specific CEF/Chromium patches applied successfully")
+
+def check_only_compile(run_command, chromium_src_dir, build_path):
+    # Called by the patched automate-git.py after run(). With BROWSERVICE_CHECK_ONLY=1, compiles
+    # only the patched source files (with ninja's "<source>^" syntax: the object file built from
+    # that source, including the generated headers it needs) and stops automate-git.py.
+    if os.environ.get("BROWSERVICE_CHECK_ONLY") != "1":
+        return
+
+    is_windows = sys.platform == "win32"
+    sources = [
+        "ui/base/clipboard/clipboard_" + ("win" if is_windows else "ozone") + ".cc",
+        "ui/gfx/font_render_params_" + ("win" if is_windows else "linux") + ".cc",
+        "base/allocator/partition_allocator/src/partition_alloc/partition_alloc_base/strings/cstring_builder.cc",
+    ]
+    # automate-git.py runs commands through cmd.exe on Windows, where ^ is the escape character.
+    caret = "^^" if is_windows else "^"
+    targets = " ".join("../../" + source + caret for source in sources)
+
+    log(f"Check only: compiling the patched source files in '{build_path}'")
+    run_command("autoninja -C " + build_path + " " + targets, chromium_src_dir)
+    log("Check only: the patched source files compile; stopping before the full build")
+    sys.exit(0)
 
 if __name__ == "__main__":
     if len(sys.argv) != 2:

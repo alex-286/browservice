@@ -98,3 +98,32 @@ By default, `build.sh` downloads the prebuilt patched CEF from the upstream rele
 `config.sh` (`PREBUILT_CEF_URL`). It does this only if that CEF matches the branch and commit pinned
 in `tools/build_patched_cef.py`. After you change the CEF pin, the default download is refused, and
 you must build the patched CEF yourself (see `BUILD.md`) and pass it with `-Cef`.
+
+## Building the patched CEF
+
+`build_cef.ps1` (`build_cef.sh` in WSL) builds the patched CEF in Docker in WSL. It uses the CEF
+build image from `tools/linux_cef_build_docker_image` and runs `tools/build_patched_cef.py`. It needs
+Docker in WSL (`build.ps1 -InstallDeps -WithDocker`), 100-200 GB of disk space and the memory
+settings from the requirements above.
+
+```powershell
+# Check out CEF and Chromium (tens of GB, 1-2 hours), apply the Browservice patches and compile
+# only the patched files. Catches patches that no longer fit within minutes of the checkout.
+.\tools\wsl\build_cef.ps1 -CheckOnly
+
+# Then the full build (4-8 hours) in the same build directory -> out\patched_cef_x86_64.tar.bz2
+.\tools\wsl\build_cef.ps1 -Resume
+
+# Build Browservice with it
+.\tools\wsl\build.ps1 -Cef out\patched_cef_x86_64.tar.bz2
+
+# Start over from scratch; other architectures are cross-compiled
+.\tools\wsl\build_cef.ps1 -Clean
+.\tools\wsl\build_cef.ps1 -Arch aarch64 -CheckOnly
+```
+
+The build directory is `~/browservice-wsl/cef-<arch>/build`, and the output of all runs is appended
+to `~/browservice-wsl/cef-<arch>/build.log`. `-Resume` also continues an interrupted build, or one
+that failed after a patch change: the patches are applied again to the original files (saved next
+to them as `*.browservice-orig`). The files in the build directory belong to the container user,
+so delete it with `-Clean` instead of `rm`.

@@ -35,6 +35,12 @@ cp build_patched_cef.py build/
 # (The version is overridable using the command line arguments of build_patched_cef.py)
 sudo docker run -v "${PWD}/build":/home/appuser cefbuild python3 /home/appuser/build_patched_cef.py /home/appuser/build /home/appuser/patched_cef_x86_64.tar.bz2 x86_64
 
+# To find out early whether the Browservice patches still fit the CEF/Chromium version, you can
+# first run the same command with the --check-only option before the build directory argument: it
+# checks out CEF and Chromium, applies the patches and compiles only the patched source files.
+# Then continue with the --resume option instead, which reuses the checkout. --resume also
+# continues an interrupted build.
+
 # Copy the built patched CEF distribution away from the build directory; we will need it when building Browservice
 # (Again replace x86_64 by aarch64 or armhf if appropriate)
 cp build/patched_cef_x86_64.tar.bz2 .
