@@ -19,6 +19,10 @@
 #   --no-copy-back           Do not copy the build output back to the Windows working copy
 #   --package                Also create out/browservice-linux-x86_64-<config>.tar.gz
 #                            (preserves Unix permissions, unlike the copied directory)
+#   --docker-image TAG       Instead of building natively, build the Docker image
+#                            tools/docker/Dockerfile (Ubuntu 24.04) as TAG; needs Docker in WSL
+#   --save-image             With --docker-image: also save the image to out/<TAG>.tar.gz
+#                            (for "docker load" on another machine)
 
 set -euo pipefail
 
@@ -32,6 +36,8 @@ JOBS="$(nproc)"
 CLEAN=0
 COPY_BACK=1
 PACKAGE=0
+DOCKER_IMAGE=""
+SAVE_IMAGE=0
 
 log() { echo -e "\033[1;34m=== $*\033[0m" >&2; }
 fail() { echo -e "\033[1;31mERROR: $*\033[0m" >&2; exit 1; }
@@ -44,6 +50,8 @@ while [ $# -gt 0 ]; do
         --clean) CLEAN=1; shift ;;
         --no-copy-back) COPY_BACK=0; shift ;;
         --package) PACKAGE=1; shift ;;
+        --docker-image) DOCKER_IMAGE="${2:-}"; shift 2 ;;
+        --save-image) SAVE_IMAGE=1; shift ;;
         -h|--help) sed -n '2,/^$/p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
         *) fail "unknown argument '$1' (see --help)" ;;
     esac
@@ -59,6 +67,12 @@ done
 case "$BROWSERVICE_WSL_DIR" in
     /mnt/*) fail "BROWSERVICE_WSL_DIR ($BROWSERVICE_WSL_DIR) must be on the WSL filesystem, not under /mnt" ;;
 esac
+
+[ "$SAVE_IMAGE" = 0 ] || [ -n "$DOCKER_IMAGE" ] || fail "--save-image needs --docker-image"
+if [ -n "$DOCKER_IMAGE" ]; then
+    command -v docker >/dev/null || fail "Docker is not installed in WSL (build.ps1 -InstallDeps -WithDocker)"
+    docker info >/dev/null 2>&1 || fail "cannot reach the Docker daemon (is your user in the docker group? open a new WSL session)"
+fi
 
 MISSING=()
 for tool in rsync wget tar bzip2 cmake make g++ pkg-config python3; do
@@ -132,6 +146,20 @@ if [ -z "$CEF_TARBALL" ]; then
 fi
 [ -f "$CEF_TARBALL" ] || fail "CEF tarball '$CEF_TARBALL' does not exist"
 CEF_TARBALL="$(realpath "$CEF_TARBALL")"
+
+if [ -n "$DOCKER_IMAGE" ]; then
+    log "Building Docker image $DOCKER_IMAGE with CEF $(basename "$CEF_TARBALL")"
+    docker build -f "$MIRROR/tools/docker/Dockerfile"         --build-context cef="$(dirname "$CEF_TARBALL")"         --build-arg CEF_TARBALL="$(basename "$CEF_TARBALL")"         -t "$DOCKER_IMAGE" "$MIRROR"
+    if [ "$SAVE_IMAGE" = 1 ]; then
+        mkdir -p "$OUT_DIR"
+        IMAGE_FILE="$OUT_DIR/$(echo "$DOCKER_IMAGE" | tr ':/' '__').tar.gz"
+        log "Saving image to $IMAGE_FILE"
+        docker save "$DOCKER_IMAGE" | gzip -1 > "$IMAGE_FILE.part"
+        mv "$IMAGE_FILE.part" "$IMAGE_FILE"
+    fi
+    log "Docker image built: $DOCKER_IMAGE"
+    exit 0
+fi
 
 CEF_STAMP_FILE="$MIRROR/cef/.browservice_wsl_stamp"
 CEF_STAMP="$(stat -c '%s %Y' "$CEF_TARBALL") $(basename "$CEF_TARBALL")"

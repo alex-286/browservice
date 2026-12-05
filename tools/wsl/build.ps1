@@ -8,6 +8,7 @@
     .\tools\wsl\build.ps1                       # incremental release build
     .\tools\wsl\build.ps1 -Config debug -Package
     .\tools\wsl\build.ps1 -Cef C:\cef\patched_cef_x86_64.tar.bz2
+    .\tools\wsl\build.ps1 -DockerImage browservice:cef144 -SaveImage   # image + out\browservice_cef144.tar.gz
 #>
 param(
     [ValidateSet('release', 'debug')]
@@ -19,6 +20,10 @@ param(
     [switch]$Clean,
     [switch]$NoCopyBack,
     [switch]$Package,
+    # Build the Docker image tools/docker/Dockerfile with this tag instead of building natively.
+    [string]$DockerImage,
+    # With -DockerImage: also save the image to out\<tag>.tar.gz for "docker load" elsewhere.
+    [switch]$SaveImage,
     # Install the build dependencies in WSL (as root) before building.
     [switch]$InstallDeps,
     # With -InstallDeps: also install the MS core fonts (Verdana, needed at runtime), accepting their EULA.
@@ -70,5 +75,7 @@ if ($Jobs -gt 0) { $buildArgs += @('--jobs', "$Jobs") }
 if ($Clean) { $buildArgs += '--clean' }
 if ($NoCopyBack) { $buildArgs += '--no-copy-back' }
 if ($Package) { $buildArgs += '--package' }
+if ($DockerImage) { $buildArgs += @('--docker-image', $DockerImage) }
+if ($SaveImage) { $buildArgs += '--save-image' }
 
 Invoke-Wsl $buildArgs

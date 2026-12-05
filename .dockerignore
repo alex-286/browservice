@@ -1,0 +1,12 @@
+# Build context for tools/docker/Dockerfile: only the sources are needed.
+.git
+.vscode
+out
+fig
+cef
+release
+debug
+viceplugins/retrojsvice/release
+viceplugins/retrojsvice/debug
+viceplugins/retrojsvice/gen
+*.tar.bz2
