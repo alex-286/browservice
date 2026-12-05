@@ -122,6 +122,16 @@ def run():
     )
     if patched_automate_git_script == automate_git_script:
         fail("Patching automate-git.py script failed")
+    # gclient fetches the Chromium dependencies with one job per CPU (at least 8), which on a
+    # machine with many cores makes chromium.googlesource.com reject requests with HTTP 429 (too
+    # many requests). Limit the parallel fetches (BROWSERVICE_GCLIENT_JOBS, default 8).
+    sync_call = 'run("gclient sync %s" % sync_args, chromium_dir)'
+    if patched_automate_git_script.count(sync_call) != 1:
+        fail("Patching automate-git.py script failed (gclient sync call not found)")
+    patched_automate_git_script = patched_automate_git_script.replace(
+        sync_call,
+        'run("gclient sync --jobs=%s %s" % (os.environ.get("BROWSERVICE_GCLIENT_JOBS", "8"), sync_args), chromium_dir)'
+    )
     with open(patched_automate_git_path, "w") as fp:
         fp.write(patched_automate_git_script)
 
