@@ -103,7 +103,9 @@ log "Building patched CEF $PIN for $ARCH ${FLAGS[*]:-} (log: $WORK/build.log)"
     echo
     echo "===== $(date -Is) build_patched_cef.py ${FLAGS[*]:-} $ARCH, CEF $PIN"
 } >> "$WORK/build.log"
-docker run --rm --name "browservice-cefbuild-$ARCH" -v "$WORK:/home/appuser" "$IMAGE" \
+# Host networking: on Docker's bridge network, whose MTU (1500) is larger than that of the WSL
+# network interface (1420), many of the git fetches of the Chromium checkout stall.
+docker run --rm --network host --name "browservice-cefbuild-$ARCH" -v "$WORK:/home/appuser" "$IMAGE" \
     python3 -u /home/appuser/build_patched_cef.py "${FLAGS[@]}" \
     /home/appuser/build "/home/appuser/$TARBALL" "$ARCH" 2>&1 | tee -a "$WORK/build.log"
 

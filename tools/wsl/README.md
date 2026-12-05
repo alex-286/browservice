@@ -125,5 +125,6 @@ settings from the requirements above.
 The build directory is `~/browservice-wsl/cef-<arch>/build`, and the output of all runs is appended
 to `~/browservice-wsl/cef-<arch>/build.log`. `-Resume` also continues an interrupted build, or one
 that failed after a patch change: the patches are applied again to the original files (saved next
-to them as `*.browservice-orig`). The files in the build directory belong to the container user,
+to them as `*.browservice-orig`). An interrupted checkout cannot be resumed (CEF's `automate-git.py`
+syncs the Chromium dependencies only in a new checkout); start over with `-Clean`. The files in the build directory belong to the container user,
 so delete it with `-Clean` instead of `rm`.

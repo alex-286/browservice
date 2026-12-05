@@ -25,6 +25,7 @@ Usage: python build_patched_cef.py [--resume] [--check-only] <build directory> <
   --resume      Continue in an existing build directory (e.g. after --check-only, an interrupted
                 build or a changed patch) instead of starting from scratch. Keeps the checkout and
                 the build outputs; the Browservice patches are re-applied to the original files.
+                Needs a completed checkout: an interrupted checkout must start over.
   --check-only  Check out CEF and Chromium, apply the Browservice patches and compile only the
                 patched source files, then stop. Takes a fraction of the full build time and
                 catches patches that no longer fit the Chromium version. Continue with --resume.
@@ -87,6 +88,10 @@ def run():
 
     automate_git_path = os.path.join(build_dir, "automate-git.py")
     if resuming:
+        # automate-git.py --no-chromium-history syncs the Chromium dependencies only in a new
+        # checkout, so an interrupted checkout cannot be continued.
+        if not os.path.exists(os.path.join(build_dir, ".browservice-checkout-complete")):
+            fail(f"The checkout in build dir '{build_dir}' was not completed, so it cannot be resumed; delete the build dir and start over")
         log(f"Resuming in existing build dir '{build_dir}'")
     else:
         log(f"Creating build dir '{build_dir}'")
@@ -547,6 +552,11 @@ def read_original(path):
 
 def run(cef_src_dir):
     log(f"Applying Browservice-specific CEF/Chromium patches to '{cef_src_dir}' and its parent directory")
+
+    # The patches are applied after the checkout (including the dependencies) has completed; mark
+    # this for build_patched_cef.py --resume.
+    with open(os.path.join(cef_src_dir, "..", "..", "..", ".browservice-checkout-complete"), "w") as fp:
+        fp.write("The CEF/Chromium checkout in this directory is complete.\\n")
 
     for platform in ["win", "ozone"]:
         clipboard_h_path = os.path.join(cef_src_dir, "..", "ui", "base", "clipboard", "clipboard_" + platform + ".h")
