@@ -1,5 +1,20 @@
 # Browservice: Browser as a Service
 
+## About this fork
+
+This is a maintained fork of [ttalvitie/browservice](https://github.com/ttalvitie/browservice), which is no longer maintained (see the notice below). The fork keeps Browservice working and its embedded Chromium up to date, so that it can be used safely again.
+
+- **Releases:** prebuilt binaries are on the [releases page of this fork](https://github.com/alex-286/browservice/releases). The links to releases further down in this README point to the original project, whose last release (v0.9.12.2) bundles Chromium 144.
+- **Version 0.9.13.0** (in preparation) is the first fork release. It moves to CEF 158 (Chromium 158.0.8127.108) and adds an About button to the control bar. See [CHANGELOG.md](CHANGELOG.md) for all changes.
+- **Same targets as before:** Linux AppImages for x86_64, aarch64 and armhf, and zip files for 64-bit and 32-bit Windows. The patched CEF tarballs needed to build Browservice yourself are published with each release, as before.
+- **Checksums:** each release has a `SHA256SUMS` file; check your download with `sha256sum -c SHA256SUMS --ignore-missing`.
+- **Identifying the fork:** `--version`, the startup log and the About page name the fork and link to this repository.
+- **Issues and pull requests** for the fork go to [this repository](https://github.com/alex-286/browservice/issues), not to the original one.
+
+The fork keeps the version numbering, the command line options and the name of the original project. Browservice remains MIT licensed; the original copyright belongs to Topi Talvitie.
+
+---
+
 ## ⚠️ UNMAINTAINED (2026-09-11)
 
 **Browservice is no longer maintained.** I, [@ttalvitie](https://github.com/ttalvitie/), will not be making new releases, providing updated binaries, fixing bugs, answering issues or reviewing pull requests.

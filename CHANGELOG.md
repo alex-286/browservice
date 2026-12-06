@@ -1,0 +1,50 @@
+# Changelog
+
+Changes in the [alex-286 fork](https://github.com/alex-286/browservice) of Browservice. For the
+releases of the original project up to 0.9.12.2, see the News section of the [README](README.md)
+and the [original releases page](https://github.com/ttalvitie/browservice/releases).
+
+## 0.9.13.0 (unreleased)
+
+The first release of the fork. It updates the embedded browser by 14 Chromium versions.
+
+### Browser
+
+- The embedded browser is now CEF 158.0.7 (Chromium 158.0.8127.108). Version 0.9.12.2 bundled
+  CEF 144 (Chromium 144.0.7559.133), which no longer gets security fixes.
+- The Browservice clipboard patch for Chromium was rewritten for Chromium 158, which only offers a
+  callback-based clipboard interface.
+
+### New
+
+- An About button ("i") in the control bar opens the page `browservice://about/`. It shows the
+  version of Browservice and its vice plugin, the fork and its source code link, the CEF and
+  Chromium versions, and the credits. If the current tab shows a web page, the About page opens in
+  a new window, just like the bookmarks page.
+- `--version` and the startup log name the fork, its source code URL and the CEF version it was
+  built with.
+
+### Fixes
+
+- Feature lists in `--chromium-args` (`enable-features`, `disable-features` and their Blink
+  versions) are now added to the lists that CEF sets itself, instead of replacing them. Give one
+  feature per argument, as a comma separates arguments, for example
+  `--chromium-args=disable-features=A,disable-features=B`.
+- Chromium's on-device AI model service no longer runs its GPU benchmark about 3 minutes after
+  startup. On machines and containers without a GPU, the service crashed and left a core dump.
+
+### Known issues
+
+- Chromium 158 no longer falls back to software WebGL by default, so WebGL content (for example 3D
+  maps) does not work on servers without a GPU. To enable the fallback, at some security cost, use
+  `--chromium-args=enable-unsafe-swiftshader`.
+
+### Building
+
+- Browservice is now compiled as C++20, which the CEF 158 headers require. CEF 158 no longer ships
+  `libEGL.so` and `libGLESv2.so`, so they are no longer copied to the build output.
+- The patched CEF build (`tools/build_patched_cef.py`) runs on Debian 12 and has a check-only mode
+  that compiles only the patched files, and a resume mode that continues an interrupted build.
+- New: scripts to build and run the Linux version in WSL on Windows (`tools/wsl`), and a Docker
+  image that builds Browservice from source on Ubuntu 24.04 and runs it as an unprivileged user
+  (`tools/docker`).
