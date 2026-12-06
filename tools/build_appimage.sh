@@ -105,7 +105,10 @@ then
     exit 1
 fi
 
-TMPDIR="$(mktemp -d)"
+# The QEMU disk image grows to several GB. /tmp is a RAM disk (tmpfs) on many distributions
+# (for example Ubuntu 26.04, Fedora, Arch), where two machines can fill it and stall, so use
+# /var/tmp, which is on disk. BROWSERVICE_VM_TMPDIR overrides it.
+TMPDIR="$(mktemp -d -p "${BROWSERVICE_VM_TMPDIR:-/var/tmp}")"
 QEMUPID=""
 TAILPID=""
 
