@@ -26,8 +26,10 @@ $ErrorActionPreference = 'Stop'
 $wslBase = @()
 if ($Distro) { $wslBase = @('-d', $Distro) }
 
-$scriptsWsl = (& wsl.exe @wslBase --exec wslpath -a $PSScriptRoot | Select-Object -First 1).Trim()
-if ($LASTEXITCODE -ne 0) { throw "wslpath failed for '$PSScriptRoot'" }
+# Select-Object -First in the pipeline would stop wsl.exe early and fail with exit code 255.
+$scriptsWslOut = & wsl.exe @wslBase --exec wslpath -a $PSScriptRoot
+if ($LASTEXITCODE -ne 0 -or -not $scriptsWslOut) { throw "wslpath failed for '$PSScriptRoot'" }
+$scriptsWsl = ($scriptsWslOut | Select-Object -First 1).Trim()
 
 $buildArgs = @('--exec', 'bash', "$scriptsWsl/build_cef.sh", '--arch', $Arch)
 if ($CheckOnly) { $buildArgs += '--check-only' }
