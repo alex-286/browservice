@@ -490,19 +490,22 @@ public:
     }
 
     // CefKeyboardHandler:
-    virtual bool OnPreKeyEvent(
+    // Backspace navigates back (Shift+Backspace forward) only if the page did not use the key; CEF
+    // calls OnKeyEvent only for such keys. Deciding this before the page sees the key, based on
+    // focus_on_editable_field, was not reliable: CEF reports a text field that was focused when the
+    // page loaded (autofocus) as not editable, and Backspace then left the page instead of deleting a
+    // character (upstream issue #54).
+    virtual bool OnKeyEvent(
         CefRefPtr<CefBrowser> browser,
         const CefKeyEvent& event,
-        CefEventHandle osEvent,
-        bool* isKeyboardShortcut
+        CefEventHandle osEvent
     ) override {
         BROWSER_EVENT_HANDLER_CHECKS();
 
         if(
             window_->state_ == Open &&
             event.type == KEYEVENT_RAWKEYDOWN &&
-            event.windows_key_code == -keys::Backspace &&
-            !event.focus_on_editable_field
+            event.windows_key_code == -keys::Backspace
         ) {
             window_->navigate(
                 (event.modifiers & EVENTFLAG_SHIFT_DOWN) ? 1 : -1

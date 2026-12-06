@@ -32,6 +32,12 @@ The first release of the fork. It updates the embedded browser by 14 Chromium ve
   `--chromium-args=disable-features=A,disable-features=B`.
 - Chromium's on-device AI model service no longer runs its GPU benchmark about 3 minutes after
   startup. On machines and containers without a GPU, the service crashed and left a core dump.
+- Backspace in a text field that has the cursor when the page opens (for example many login forms)
+  now deletes a character instead of going back to the previous page
+  ([upstream #54](https://github.com/ttalvitie/browservice/issues/54)). Backspace still goes back
+  (and Shift+Backspace forward) when the page does not use the key.
+- If CEF fails to start, the error message now includes CEF's exit code, to help find the cause
+  ([upstream #169](https://github.com/ttalvitie/browservice/issues/169)).
 
 ### Known issues
 

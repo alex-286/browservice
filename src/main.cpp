@@ -363,7 +363,7 @@ int main(int argc, char* argv[]) {
                     "concurrent instances."
                 );
             } else {
-                PANIC("Initializing CEF failed");
+                PANIC("Initializing CEF failed (CEF exit code ", (int)CefGetExitCode(), ")");
             }
         }
 
