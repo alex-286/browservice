@@ -74,9 +74,6 @@ U PATH="/opt/cmake-3.22.1-linux-x86_64/bin:$PATH" ./setup_cef.sh /shared/cef.tar
 msg "Compiling Browservice"
 U make -j"$(nproc)" release
 
-msg "Compiling CEF tests"
-U PATH="/opt/cmake-3.22.1-linux-x86_64/bin:$PATH" bash -c "cd cef/releasebuild ; make -j$(nproc) ceftests"
-
 msg "Stripping Browservice binaries"
 U strip release/bin/browservice release/bin/retrojsvice.so release/bin/libcef.so release/bin/chrome-sandbox
 
@@ -231,8 +228,43 @@ fontconfreplace "<cachedir>/var/cache/fontconfig</cachedir>" "<cachedir>/home/us
 fontconfreplace "<cachedir prefix=\"xdg\">fontconfig</cachedir>" ""
 fontconfreplace "<cachedir>~/.fontconfig</cachedir>" ""
 U mkdir fontconfig_cache
-msg "  - Running CEF unit tests to initialize fontconfig cache"
-U FONTCONFIG_PATH="/home/user/fontconfig_config" xvfb-run browservice/cef/releasebuild/tests/ceftests/Release/ceftests --gtest_filter=VersionTest.VersionInfo
+# CEF has its own fontconfig built in, with a different cache format than the system's fc-cache,
+# so CEF itself has to write its part of the cache. Starting Browservice (which initializes CEF)
+# does that. This used to be done by compiling and running the CEF unit tests, which is by far the
+# slowest compile step in the emulated ARM build machines.
+msg "  - Running Browservice to initialize fontconfig cache"
+U tee init_fontconfig_cache.sh << 'EOF' > /dev/null
+#!/bin/bash
+set -e
+LOG=/home/user/fontconfig_init.log
+FONTCONFIG_PATH=/home/user/fontconfig_config browservice/release/bin/browservice \
+    --vice-opt-http-listen-addr=127.0.0.1:18080 &> "${LOG}" &
+PID="${!}"
+# Wait until Browservice has started, then until no new cache files appear for 10 seconds.
+for i in $(seq 1 180); do
+    grep -q "HTTP server started successfully" "${LOG}" && break
+    kill -0 "${PID}" 2> /dev/null || { cat "${LOG}"; echo "Browservice exited during startup"; exit 1; }
+    sleep 1
+done
+LAST=-1
+STABLE=0
+for i in $(seq 1 120); do
+    COUNT="$(ls fontconfig_cache | wc -l)"
+    if [ "${COUNT}" == "${LAST}" ]; then STABLE=$((STABLE + 1)); else STABLE=0; fi
+    LAST="${COUNT}"
+    [ "${STABLE}" -ge 10 ] && break
+    sleep 1
+done
+kill -INT "${PID}"
+wait "${PID}" || true
+if ! ls fontconfig_cache | grep -q '\.cache-'; then
+    cat "${LOG}"
+    echo "Browservice did not write a fontconfig cache"
+    exit 1
+fi
+echo "CEF wrote $(ls fontconfig_cache | grep -c '\.cache-') fontconfig cache files"
+EOF
+U bash init_fontconfig_cache.sh
 msg "  - Running fc-cache to rebuild fontconfig cache"
 U FONTCONFIG_PATH="/home/user/fontconfig_config" fc-cache
 
