@@ -3,7 +3,7 @@
 # tools/linux_cef_build_docker_image and tools/build_patched_cef.py (see BUILD.md).
 #
 # Usually invoked via tools/wsl/build_cef.ps1 from Windows, but can also be run from a WSL shell:
-#   bash /mnt/c/Projekte/browservice/tools/wsl/build_cef.sh [options]
+#   bash /mnt/c/path/to/browservice/tools/wsl/build_cef.sh [options]
 #
 # Options:
 #   --arch x86_64|aarch64|armhf  Target architecture (default: x86_64)

@@ -1,14 +1,14 @@
 #!/bin/bash
 # Builds Browservice for Linux inside WSL from a working copy on the Windows filesystem.
 #
-# 1. Mirrors the working copy (e.g. /mnt/c/Projekte/browservice) to the WSL filesystem using rsync
+# 1. Mirrors the working copy (e.g. /mnt/c/path/to/browservice) to the WSL filesystem using rsync
 #    (build outputs and the extracted CEF stay in the mirror, so rebuilds are incremental).
 # 2. Extracts the patched CEF tarball and builds its DLL wrapper (only when the tarball changes).
 # 3. Runs make in the mirror.
 # 4. Copies the build output (release/bin or debug/bin) back to <working copy>/out/.
 #
 # Usually invoked via tools/wsl/build.ps1 from Windows, but can also be run from a WSL shell:
-#   bash /mnt/c/Projekte/browservice/tools/wsl/build.sh [options]
+#   bash /mnt/c/path/to/browservice/tools/wsl/build.sh [options]
 #
 # Options:
 #   --config release|debug   Build configuration (default: release)

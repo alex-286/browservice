@@ -5,8 +5,8 @@ filesystem. Building directly under `/mnt/c` is very slow, so the scripts sync t
 the WSL filesystem with rsync, build there, and copy the result back:
 
 ```
-C:\Projekte\browservice  --rsync-->  ~/browservice-wsl/src (WSL ext4)  --make-->  release/bin
-          out\linux-x86_64-release  <--rsync--------------------------------------'
+working copy (Windows)  --rsync-->  ~/browservice-wsl/src (WSL ext4)  --make-->  release/bin
+         out\linux-x86_64-release  <--rsync--------------------------------------'
 ```
 
 The build directory in WSL is kept between runs, so later builds are incremental. CEF is extracted
