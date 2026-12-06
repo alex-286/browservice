@@ -9,6 +9,7 @@
 
 #include "include/wrapper/cef_closure_task.h"
 #include "include/base/cef_callback.h"
+#include "include/base/cef_compiler_specific.h"
 #include "include/cef_app.h"
 
 #ifdef _WIN32
@@ -202,6 +203,10 @@ extern "C" CEF_BOOTSTRAP_EXPORT int RunConsoleMain(int, char*[], void* sandboxIn
 
     CefMainArgs mainArgs(GetModuleHandle(nullptr));
 #else
+// Like CEF's sample applications, main() must not have a stack protector: the zygote changes the
+// stack canary of forked subprocesses (--change-stack-guard-on-fork), so a subprocess returning
+// from CefExecuteProcess through this frame would abort with "stack smashing detected".
+NO_STACK_PROTECTOR
 int main(int argc, char* argv[]) {
     using namespace browservice;
 

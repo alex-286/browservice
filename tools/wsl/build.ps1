@@ -68,7 +68,9 @@ if ($InstallDeps) {
 
 $buildArgs = @('--exec', 'bash', "$scriptsWsl/build.sh", '--config', $Config)
 if ($Cef) {
-    if ($Cef -match '^[A-Za-z]:\\' -or $Cef -match '^\\\\') { $Cef = ConvertTo-WslPath (Resolve-Path $Cef).Path }
+    # A path that exists on Windows (absolute or relative, e.g. out\patched_cef_x86_64.tar.bz2) is
+    # converted to its WSL path; anything else is passed on as a WSL path.
+    if (Test-Path -LiteralPath $Cef -PathType Leaf) { $Cef = ConvertTo-WslPath (Resolve-Path -LiteralPath $Cef).Path }
     $buildArgs += @('--cef', $Cef)
 }
 if ($Jobs -gt 0) { $buildArgs += @('--jobs', "$Jobs") }
