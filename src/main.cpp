@@ -26,6 +26,46 @@ namespace {
 
 bool cefQuitMessageLoopCalled = false;
 
+// Chromium switches whose values are comma-separated feature lists. CEF sets its own
+// --disable-features list (features that crash or break CEF) before
+// OnBeforeCommandLineProcessing, so for these switches Browservice adds to the current list
+// instead of replacing it.
+bool isFeatureListSwitch(const string& name) {
+    return
+        name == "enable-features" || name == "disable-features" ||
+        name == "enable-blink-features" || name == "disable-blink-features";
+}
+
+void addToFeatureList(CefRefPtr<CefCommandLine> commandLine, const string& name, const string& features) {
+    vector<string> list;
+    auto add = [&](const string& str) {
+        size_t start = 0;
+        while(start <= str.size()) {
+            size_t end = str.find(',', start);
+            if(end == string::npos) {
+                end = str.size();
+            }
+            string item = str.substr(start, end - start);
+            if(!item.empty() && find(list.begin(), list.end(), item) == list.end()) {
+                list.push_back(item);
+            }
+            start = end + 1;
+        }
+    };
+    add(commandLine->GetSwitchValue(name).ToString());
+    add(features);
+
+    string value;
+    for(const string& item : list) {
+        if(!value.empty()) {
+            value += ',';
+        }
+        value += item;
+    }
+    commandLine->RemoveSwitch(name);
+    commandLine->AppendSwitchWithValue(name, value);
+}
+
 class AppServerEventHandler : public ServerEventHandler {
 SHARED_ONLY_CLASS(AppServerEventHandler);
 public:
@@ -89,8 +129,17 @@ public:
         commandLine->AppendSwitchWithValue("use-angle", "swiftshader");
 #endif
 
+        // Skip Chromium's on-device AI model performance check: 3 minutes after startup it
+        // launches the on-device model service to benchmark the GPU, which aborts on headless
+        // servers and leaves a core dump. Browservice renders in software anyway, so report the
+        // GPU as blocked, as Chrome for Testing does (8 = kGpuBlocked in Chromium's
+        // OnDeviceModelPerformanceClass). --chromium-args can override this.
+        commandLine->AppendSwitchWithValue("optimization-guide-performance-class", "8");
+
         for(const pair<string, optional<string>>& arg : globals->config->chromiumArgs) {
-            if(arg.second) {
+            if(arg.second && isFeatureListSwitch(arg.first)) {
+                addToFeatureList(commandLine, arg.first, *arg.second);
+            } else if(arg.second) {
                 commandLine->AppendSwitchWithValue(arg.first, *arg.second);
             } else {
                 commandLine->AppendSwitch(arg.first);

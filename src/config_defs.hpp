@@ -128,7 +128,11 @@ CONF_DEF_OPT_INFO(chromiumArgs) {
     const char* name = "chromium-args";
     const char* valSpec = "NAME(=VAL),...";
     string desc() {
-        return "comma-separated extra arguments to be forwarded to Chromium";
+        return
+            "comma-separated extra arguments to be forwarded to Chromium; the features of "
+            "enable-features and disable-features (and their blink variants) are added to the "
+            "current lists, so give one feature per argument, e.g. "
+            "disable-features=A,disable-features=B";
     }
     string defaultValStr() {
         return "default empty";
