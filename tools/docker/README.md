@@ -44,13 +44,16 @@ Example `docker-compose.yml` with the recommended hardening:
 ```yaml
 services:
   browservice:
-    image: browservice:cef144-ubuntu24.04
+    image: browservice:cef158-ubuntu24.04
     container_name: browservice
     restart: unless-stopped
     shm_size: '2gb'
     mem_limit: 5g
     ports:
       - "8080:8080"
+    # Keeps the bookmarks when the container is recreated, for example for a new image
+    volumes:
+      - browservice-data:/home/browservice/.browservice
     # Chromium cache/profile in RAM; Browservice runs in incognito mode by default anyway
     tmpfs:
       - /home/browservice/.browservice/cef:size=512m,uid=1000,gid=1000,mode=0700
@@ -63,10 +66,19 @@ services:
       options:
         max-size: "1m"
         max-file: "2"
+
+volumes:
+  browservice-data:
 ```
 
 Browservice has no authentication: anyone who can reach the published port can use the browser.
 Publish it only to networks you trust.
+
+Browservice stores its bookmarks in `/home/browservice/.browservice`. Without a volume there, they
+are lost whenever the container is recreated, for example by `docker compose up` after switching to
+a new image. Docker fills a new named volume from the image, so it gets the right owner without a
+`chown`. Bookmarks are written to a temporary file in the same directory and then renamed, so mount
+the whole directory, not only the `bookmarks` file.
 
 The tmpfs needs `uid=1000,gid=1000`: Docker creates it owned by root otherwise, and Chromium then
 fails to start with `Failed to create .../SingletonLock: Permission denied`.
