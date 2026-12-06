@@ -1,4 +1,30 @@
-# Browservice: Browser as a Service
+<div align="center">
+
+<h1>Browservice</h1>
+
+<p><b>Browser as a Service: browse the modern web on historical browsers.<br>
+An up-to-date Chromium renders each page on the server, and the client shows it as images.</b></p>
+
+<p>
+<img alt="platform: Linux and Windows" src="https://img.shields.io/badge/platform-Linux%20%7C%20Windows-0078D6">
+<img alt="Chromium 158" src="https://img.shields.io/badge/Chromium-158-4285F4">
+<a href="LICENSE"><img alt="license: MIT" src="https://img.shields.io/github/license/alex-286/browservice?color=8A2BE2"></a>
+<a href="https://github.com/alex-286/browservice/releases"><img alt="latest release" src="https://img.shields.io/github/v/release/alex-286/browservice?color=C9A227"></a>
+<a href="https://github.com/alex-286/browservice/releases"><img alt="downloads" src="https://img.shields.io/github/downloads/alex-286/browservice/total?color=2EA043"></a>
+</p>
+
+<p>
+<a href="#about-this-fork">About this fork</a> ·
+<a href="#supported-client-browsers">Supported browsers</a> ·
+<a href="#setup">Setup</a> ·
+<a href="#browser-usage">Usage</a> ·
+<a href="#troubleshooting">Troubleshooting</a> ·
+<a href="BUILD.md">Building</a> ·
+<a href="CHANGELOG.md">Changes</a> ·
+<a href="LICENSE">License</a>
+</p>
+
+</div>
 
 ## About this fork
 
