@@ -5,6 +5,11 @@
 namespace browservice {
 
 extern const char* BrowserviceVersion;
+extern const char* BrowserviceFork;
+extern const char* BrowserviceSourceURL;
+
+// "Browservice <version> (<fork>, <source URL>), built with CEF <CEF version>"
+string browserviceVersionString();
 
 class Config {
 SHARED_ONLY_CLASS(Config);

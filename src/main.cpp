@@ -229,6 +229,8 @@ int main(int argc, char* argv[]) {
         return 1;
     }
 
+    INFO_LOG(browserviceVersionString());
+
     initBrowserFontRenderMode(config->browserFontRenderMode);
 
     INFO_LOG("Loading vice plugin ", config->vicePlugin);

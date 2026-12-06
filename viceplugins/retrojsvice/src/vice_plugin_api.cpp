@@ -7,7 +7,7 @@ namespace {
 
 using namespace retrojsvice;
 
-const char* RetrojsviceVersion = "0.9.12.2";
+const char* RetrojsviceVersion = "0.9.13.0 (alex-286 fork)";
 
 template <typename T>
 class GlobalCallback {

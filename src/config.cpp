@@ -7,7 +7,20 @@
 
 namespace browservice {
 
-const char* BrowserviceVersion = "0.9.12.2";
+const char* BrowserviceVersion = "0.9.13.0";
+
+// This build comes from a fork of Browservice (the original, https://github.com/ttalvitie/browservice,
+// is no longer maintained). Several forks distribute builds, so --version and the startup log name
+// the fork and its source. If you fork this code and distribute builds, change these two values.
+const char* BrowserviceFork = "alex-286 fork";
+const char* BrowserviceSourceURL = "https://github.com/alex-286/browservice";
+
+string browserviceVersionString() {
+    return
+        string("Browservice ") + BrowserviceVersion +
+        " (" + BrowserviceFork + ", " + BrowserviceSourceURL + "), " +
+        "built with CEF " + CEF_VERSION;
+}
 
 namespace {
 
@@ -387,8 +400,7 @@ shared_ptr<Config> Config::read(int argc, const char* const* argv) {
 
         return {};
     } else if(mode == Version) {
-        cout << "Browservice " << BrowserviceVersion << ", ";
-        cout << "built with CEF " << CEF_VERSION << "\n";
+        cout << browserviceVersionString() << "\n";
         shared_ptr<VicePlugin> plugin = VicePlugin::load(src.vicePlugin);
         if(plugin) {
             string version = plugin->getVersionString();
