@@ -168,6 +168,11 @@ public:
         CefRefPtr<CefRequestContext> requestContext = CefRequestContext::CreateContext(requestContextSettings_, nullptr);
         REQUIRE(requestContext);
 
+        // CefRegisterSchemeHandlerFactory only registers with the global request context, but
+        // the browsers use this one; without this, browservice:// pages (bookmarks, about) fail
+        // with ERR_UNKNOWN_URL_SCHEME on CEF 158.
+        REQUIRE(requestContext->RegisterSchemeHandlerFactory("browservice", "", schemeHandlerFactory));
+
         server_ = Server::create(serverEventHandler_, viceCtx_, requestContext);
         viceCtx_.reset();
         if(shutdown_) {
