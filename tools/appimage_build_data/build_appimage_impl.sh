@@ -72,23 +72,18 @@ msg "Setting up CEF"
 U PATH="/opt/cmake-3.22.1-linux-x86_64/bin:$PATH" ./setup_cef.sh /shared/cef.tar.bz2
 
 msg "Compiling Browservice"
-U make -j2 release
-
-msg "Applying patches to CEF tests necessary to make them compile without C++20 support"
-sed -i "s/const bool has_value = browser_status_map_.contains(browser_id);/const bool has_value = browser_status_map_.count(browser_id) != 0;/g" cef/tests/ceftests/test_handler.cc
+U make -j"$(nproc)" release
 
 msg "Compiling CEF tests"
-U PATH="/opt/cmake-3.22.1-linux-x86_64/bin:$PATH" bash -c "cd cef/releasebuild ; make -j2 ceftests"
+U PATH="/opt/cmake-3.22.1-linux-x86_64/bin:$PATH" bash -c "cd cef/releasebuild ; make -j$(nproc) ceftests"
 
 msg "Stripping Browservice binaries"
-U strip release/bin/browservice release/bin/retrojsvice.so release/bin/libcef.so release/bin/libEGL.so release/bin/libGLESv2.so release/bin/chrome-sandbox
+U strip release/bin/browservice release/bin/retrojsvice.so release/bin/libcef.so release/bin/chrome-sandbox
 
 msg "Setting RPATH for Browservice binaries"
 U patchelf --set-rpath '.:$ORIGIN:$ORIGIN/../../usr/lib' release/bin/browservice
 U patchelf --set-rpath '$ORIGIN/../../usr/lib' release/bin/retrojsvice.so
 U patchelf --set-rpath '$ORIGIN/../../usr/lib' release/bin/libcef.so
-U patchelf --set-rpath '$ORIGIN/../../usr/lib' release/bin/libEGL.so
-U patchelf --set-rpath '$ORIGIN/../../usr/lib' release/bin/libGLESv2.so
 U patchelf --set-rpath '$ORIGIN/../../usr/lib' release/bin/chrome-sandbox
 
 msg "Collecting library dependencies"
@@ -99,8 +94,6 @@ for f in \
     browservice/release/bin/browservice \
     browservice/release/bin/retrojsvice.so \
     browservice/release/bin/libcef.so \
-    browservice/release/bin/libEGL.so \
-    browservice/release/bin/libGLESv2.so \
     browservice/release/bin/chrome-sandbox \
     browservice/release/bin/libvk_swiftshader.so \
     browservice/release/bin/libvulkan.so.1 \

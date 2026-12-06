@@ -9,6 +9,8 @@ if [ -z "${1}" ] || [ -z "${2}" ] || [ -z "${3}" ] || [ -z "${4}" ] || ! [ -z "$
 then
     msg "Invalid arguments"
     msg "Usage: build_appimage.sh x86_64|armhf|aarch64 BRANCH|COMMIT|TAG PATCHED_CEF_TARBALL OUTPUT"
+    msg "Optional environment variables for the QEMU machine: BUILD_APPIMAGE_CPUS (default 2) and"
+    msg "BUILD_APPIMAGE_MEM (MiB). An x86_64 build on an x86_64 host uses KVM if /dev/kvm is accessible."
     exit 1
 fi
 
@@ -64,6 +66,18 @@ else
     msg "ERROR: unsupported architecture '${ARCH}'"
     exit 1
 fi
+
+# Use hardware virtualization for a native build if available; without it, QEMU emulates the CPU,
+# which makes the build many times slower.
+QEMU_ACCEL_OPTS=""
+if [ "${ARCH}" == "x86_64" ] && [ "$(uname -m)" == "x86_64" ] && [ -r /dev/kvm ] && [ -w /dev/kvm ]
+then
+    QEMU_ACCEL_OPTS="-accel kvm -cpu host"
+    msg "Using KVM acceleration"
+fi
+
+QEMU_CPUS="${BUILD_APPIMAGE_CPUS:-2}"
+QEMU_MEM="${BUILD_APPIMAGE_MEM:-${QEMU_MEM}}"
 
 if [ "${UID}" -eq "0" ]
 then
@@ -158,8 +172,9 @@ msg "Starting Ubuntu in QEMU"
 echo "--- Starting up the machine" >> "${TMPDIR}/shared/log"
 "${QEMU}" \
     -m "${QEMU_MEM}" \
-    -smp 2 \
+    -smp "${QEMU_CPUS}" \
     ${QEMU_ARCH_OPTS} \
+    ${QEMU_ACCEL_OPTS} \
     -drive "file=${TMPDIR}/vm/disk.img,format=qcow2,if=none,id=hd0" \
     -drive "file=${TMPDIR}/vm/user-data.img,format=raw,if=none,id=hd1" \
     -device "${QEMU_DISK_DEV},drive=hd0,serial=hd0" \
