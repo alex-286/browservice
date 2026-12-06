@@ -128,3 +128,38 @@ that failed after a patch change: the patches are applied again to the original 
 to them as `*.browservice-orig`). An interrupted checkout cannot be resumed (CEF's `automate-git.py`
 syncs the Chromium dependencies only in a new checkout); start over with `-Clean`. The files in the build directory belong to the container user,
 so delete it with `-Clean` instead of `rm`.
+
+## Building AppImages
+
+`build_appimage.ps1` runs `tools/build_appimage.sh` in WSL, which builds the release AppImage in an
+Ubuntu 22.04 QEMU machine, as described in `BUILD.md`. It builds a committed branch, commit or tag
+(default: the current commit), not uncommitted changes, and writes
+`out\browservice-<ref>-<arch>.AppImage`.
+
+```powershell
+# First time: install QEMU and cloud-image-utils in WSL (as root) and add your WSL user to the
+# kvm group, then build the x86_64 AppImage
+.\tools\wsl\build_appimage.ps1 -InstallDeps -Cef out\patched_cef_x86_64.tar.bz2
+
+# Build a release tag with a given number of CPUs for the QEMU machine (default: 16)
+.\tools\wsl\build_appimage.ps1 -Cef out\patched_cef_x86_64.tar.bz2 -Ref v0.9.13.0 -Cpus 8
+
+# ARM AppImages need the patched CEF of that architecture
+.\tools\wsl\build_appimage.ps1 -Arch aarch64 -Cef out\patched_cef_aarch64.tar.bz2
+```
+
+x86_64 builds use KVM if `/dev/kvm` is accessible in WSL (WSL2 on Windows 11 provides it), which
+makes them about as fast as a native build. ARM builds run in an emulated CPU and take many hours.
+
+To test an AppImage, `tools/qemu_smoke_test.sh` runs the smoke test `tools/smoke_test.py` in a QEMU
+machine with a clean Linux distribution (configurations in `tools/qemu_smoke_test_data`): it checks
+`--version`, starts Browservice, navigates it to test pages and checks the rendered images through
+the HTTP interface, shuts it down with Ctrl+C, and tests `--install-verdana`. It needs the same tools
+(`build_appimage.ps1 -InstallDeps`) and uses KVM for x86_64 in the same way. From a WSL shell:
+
+```bash
+bash tools/qemu_smoke_test.sh ubuntu_24_04_x86_64 out/browservice-v0.9.13.0-x86_64.AppImage
+```
+
+Running the smoke test directly in WSL fails: WSLg owns `/tmp/.X11-unix`, so the Xvfb started by
+Browservice cannot create its socket.

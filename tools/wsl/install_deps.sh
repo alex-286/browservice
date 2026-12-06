@@ -8,8 +8,9 @@
 # for the Browservice UI text), accepting the Microsoft core fonts EULA non-interactively.
 # --docker USER: also install Docker (needed for building the patched CEF and Docker images) and
 # add USER to the docker group. Requires systemd in WSL ([boot] systemd=true in /etc/wsl.conf).
-# --appimage USER: also install QEMU and cloud-image-utils (needed by tools/build_appimage.sh) and
-# add USER to the kvm group, so that x86_64 AppImage builds can use KVM.
+# --appimage USER: also install QEMU and the other tools needed by tools/build_appimage.sh and
+# tools/qemu_smoke_test.sh, and add USER to the kvm group, so that x86_64 builds and smoke tests
+# can use KVM.
 
 set -euo pipefail
 
@@ -55,7 +56,9 @@ fi
 
 if [ -n "$APPIMAGE_USER" ]; then
     id "$APPIMAGE_USER" >/dev/null || { echo "ERROR: unknown user '$APPIMAGE_USER'" >&2; exit 1; }
-    PACKAGES+=(git qemu-system-x86 qemu-system-arm qemu-utils cloud-image-utils)
+    # QEMU and cloud-init images for build_appimage.sh, plus what qemu_smoke_test.sh needs
+    PACKAGES+=(git qemu-system-x86 qemu-system-arm qemu-utils cloud-image-utils qemu-efi-aarch64
+        p7zip-full xz-utils openssl)
 fi
 
 apt-get update

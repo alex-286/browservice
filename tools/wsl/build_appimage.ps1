@@ -20,7 +20,9 @@ param(
     [string]$Cef,
     # Git branch, commit or tag to build (default: the current commit).
     [string]$Ref = 'HEAD',
-    # CPUs and memory (MiB) of the QEMU machine (default: 16 CPUs; memory as in build_appimage.sh).
+    # CPUs and memory (MiB) of the QEMU machine. The build runs one compiler per CPU, and the CEF
+    # tests need about 1 GiB per compiler, so the memory defaults to 1 GiB per CPU (at least 4 GiB).
+    # Too little memory makes the build hang, as the VM has no swap.
     [int]$Cpus = 16,
     [int]$MemoryMiB = 0,
     # Install QEMU and cloud-image-utils in WSL (as root) and add the default WSL user to the kvm
@@ -37,9 +39,10 @@ if ($Distro) { $wslBase = @('-d', $Distro) }
 
 function ConvertTo-WslPath([string]$path) {
     if (Test-Path -LiteralPath $path) { $path = (Resolve-Path -LiteralPath $path).Path }
-    $converted = (& wsl.exe @wslBase --exec wslpath -a $path | Select-Object -First 1)
-    if ($LASTEXITCODE -ne 0 -or -not $converted) { throw "wslpath failed for '$path'" }
-    return $converted.Trim()
+    # Select-Object -First in the pipeline would stop wsl.exe early and fail with exit code 255.
+    $out = & wsl.exe @wslBase --exec wslpath -a $path
+    if ($LASTEXITCODE -ne 0 -or -not $out) { throw "wslpath failed for '$path'" }
+    return ($out | Select-Object -First 1).Trim()
 }
 
 $repoRoot = (Resolve-Path (Join-Path $PSScriptRoot '..\..')).Path
@@ -47,7 +50,7 @@ $repoWsl = ConvertTo-WslPath $repoRoot
 $cefWsl = if ($Cef.StartsWith('/')) { $Cef } else { ConvertTo-WslPath $Cef }
 
 if ($InstallDeps) {
-    $user = (& wsl.exe @wslBase --exec whoami | Select-Object -First 1).Trim()
+    $user = (& wsl.exe @wslBase --exec whoami) -join '' | ForEach-Object { $_.Trim() }
     & wsl.exe @wslBase -u root --exec bash "$repoWsl/tools/wsl/install_deps.sh" --appimage $user
     if ($LASTEXITCODE -ne 0) { throw "install_deps.sh failed with exit code $LASTEXITCODE" }
 }
@@ -62,8 +65,8 @@ $outDir = Join-Path $repoRoot 'out'
 New-Item -ItemType Directory -Force $outDir | Out-Null
 $outWsl = "$(ConvertTo-WslPath $outDir)/browservice-$refName-$Arch.AppImage"
 
-$envAssign = "BUILD_APPIMAGE_CPUS=$Cpus"
-if ($MemoryMiB -gt 0) { $envAssign += " BUILD_APPIMAGE_MEM=$MemoryMiB" }
+if ($MemoryMiB -le 0) { $MemoryMiB = [Math]::Max(4096, $Cpus * 1024) }
+$envAssign = "BUILD_APPIMAGE_CPUS=$Cpus BUILD_APPIMAGE_MEM=$MemoryMiB"
 
 # Windows PowerShell turns stderr output of native commands into errors under
 # ErrorActionPreference=Stop; rely on the exit code instead.

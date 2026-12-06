@@ -112,6 +112,13 @@ if [ "${ARCH}" == "x86_64" ]
 then
     QEMU="qemu-system-x86_64"
     QEMU_ARCH_OPTS=(-cpu Haswell)
+    # Use hardware virtualization on an x86_64 host if available (emulating the CPU is much
+    # slower); the Haswell CPU model keeps checking that no newer instructions are needed.
+    if [ "$(uname -m)" == "x86_64" ] && [ -r /dev/kvm ] && [ -w /dev/kvm ]
+    then
+        QEMU_ARCH_OPTS=(-accel kvm -cpu Haswell)
+        msg "Using KVM acceleration"
+    fi
     QEMU_DISK_DEV="virtio-blk-pci"
     QEMU_9P_DEV="virtio-9p-pci"
     QEMU_NET_DEV="virtio-net-pci"
