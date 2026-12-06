@@ -240,22 +240,24 @@ LOG=/home/user/fontconfig_init.log
 FONTCONFIG_PATH=/home/user/fontconfig_config browservice/release/bin/browservice \
     --vice-opt-http-listen-addr=127.0.0.1:18080 &> "${LOG}" &
 PID="${!}"
-# Wait until Browservice has started, then until no new cache files appear for 10 seconds.
-for i in $(seq 1 180); do
+# Wait until Browservice has started and written its first cache file, then until no new cache files
+# appear for 20 seconds. The time limits are generous because the ARM build machines are emulated.
+for i in $(seq 1 900); do
     grep -q "HTTP server started successfully" "${LOG}" && break
     kill -0 "${PID}" 2> /dev/null || { cat "${LOG}"; echo "Browservice exited during startup"; exit 1; }
     sleep 1
 done
 LAST=-1
 STABLE=0
-for i in $(seq 1 120); do
-    COUNT="$(ls fontconfig_cache | wc -l)"
-    if [ "${COUNT}" == "${LAST}" ]; then STABLE=$((STABLE + 1)); else STABLE=0; fi
+for i in $(seq 1 900); do
+    kill -0 "${PID}" 2> /dev/null || break
+    COUNT="$(ls fontconfig_cache | grep -c '\.cache-' || true)"
+    if [ "${COUNT}" -gt 0 ] && [ "${COUNT}" == "${LAST}" ]; then STABLE=$((STABLE + 1)); else STABLE=0; fi
     LAST="${COUNT}"
-    [ "${STABLE}" -ge 10 ] && break
+    [ "${STABLE}" -ge 20 ] && break
     sleep 1
 done
-kill -INT "${PID}"
+kill -INT "${PID}" 2> /dev/null || true
 wait "${PID}" || true
 if ! ls fontconfig_cache | grep -q '\.cache-'; then
     cat "${LOG}"
