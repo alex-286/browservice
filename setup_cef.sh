@@ -45,16 +45,29 @@ tar xf "${CEFTARBALL}" -C cef --strip-components 1
 
 echo "Building CEF DLL wrapper"
 
-mkdir cef/releasebuild
-pushd cef/releasebuild
-cmake -DCMAKE_BUILD_TYPE=Release $CMAKEFLAGS ..
-make -j2 libcef_dll_wrapper
-popd
+# Optional environment variables: SETUP_CEF_BUILD_TYPES (default "Release Debug") selects the
+# wrapper builds, for example "Release" if only 'make release' is used. SETUP_CEF_JOBS (default 2)
+# is the number of parallel compile jobs.
+BUILD_TYPES="${SETUP_CEF_BUILD_TYPES:-Release Debug}"
+JOBS="${SETUP_CEF_JOBS:-2}"
 
-mkdir cef/debugbuild
-pushd cef/debugbuild
-cmake -DCMAKE_BUILD_TYPE=Debug $CMAKEFLAGS ..
-make -j2 libcef_dll_wrapper
-popd
+for BUILD_TYPE in ${BUILD_TYPES}
+do
+    if [ "${BUILD_TYPE}" == "Release" ]
+    then
+        BUILD_DIR=cef/releasebuild
+    elif [ "${BUILD_TYPE}" == "Debug" ]
+    then
+        BUILD_DIR=cef/debugbuild
+    else
+        echo "ERROR: Unknown build type '${BUILD_TYPE}' in SETUP_CEF_BUILD_TYPES"
+        exit 1
+    fi
+    mkdir "${BUILD_DIR}"
+    pushd "${BUILD_DIR}"
+    cmake -DCMAKE_BUILD_TYPE="${BUILD_TYPE}" $CMAKEFLAGS ..
+    make -j"${JOBS}" libcef_dll_wrapper
+    popd
+done
 
 echo "CEF DLL wrapper successfully built"
