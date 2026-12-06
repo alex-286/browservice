@@ -62,6 +62,8 @@ RUN cd release/bin \
 
 FROM ubuntu:${UBUNTU_VERSION}
 
+# Declared again so that the label below sees it (a global ARG is only visible in FROM lines).
+ARG UBUNTU_VERSION
 ARG CEF_TARBALL
 ARG CEF_RUNTIME_PACKAGES
 ENV DEBIAN_FRONTEND=noninteractive
