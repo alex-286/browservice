@@ -156,6 +156,10 @@ PathStr toPathStr(const T& obj) {
 string sanitizeUTF8String(string str);
 vector<int> sanitizeUTF8StringToCodePoints(string str);
 
+// Escapes every character of a (sanitized) UTF-8 string as an HTML character reference, dropping
+// characters that are not allowed in HTML.
+string htmlEscapeString(string str);
+
 mt19937 createRNG();
 
 // Logging macros that log given message along with severity, source file and

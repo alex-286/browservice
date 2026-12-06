@@ -471,6 +471,49 @@ MenuButtonIcon clipboardIcon = {
     )
 };
 
+vector<string> aboutIconPattern = {
+    "...................",
+    "...................",
+    ".......BBBBB.......",
+    ".....BBbbbbbBB.....",
+    "....BbbbwwwbbbB....",
+    "...BbbbbwwwbbbbB...",
+    "...BbbbbbbbbbbbB...",
+    "..BbbbbwwwwbbbbbB..",
+    "..BbbbbbwwwbbbbbB..",
+    "..BbbbbbwwwbbbbbB..",
+    "..BbbbbbwwwbbbbbB..",
+    "..BbbbbbwwwbbbbbB..",
+    "...BbbbbwwwbbbbB...",
+    "...BbbbwwwwwbbbB...",
+    "....BbbbbbbbbbB....",
+    ".....BBbbbbbBB.....",
+    ".......BBBBB.......",
+    "...................",
+    "..................."
+};
+
+MenuButtonIcon aboutIcon = {
+    ImageSlice::createImageFromStrings(
+        aboutIconPattern,
+        {
+            {'.', {192, 192, 192}},
+            {'B', {0, 0, 96}},
+            {'b', {48, 96, 208}},
+            {'w', {255, 255, 255}}
+        }
+    ),
+    ImageSlice::createImageFromStrings(
+        aboutIconPattern,
+        {
+            {'.', {192, 192, 192}},
+            {'B', {48, 48, 48}},
+            {'b', {128, 128, 128}},
+            {'w', {255, 255, 255}}
+        }
+    )
+};
+
 map<char, array<uint8_t, 3>> backForwardColorPalette = {
     {'G', {192, 192, 192}},
     {'B', {0, 0, 0}},
@@ -784,7 +827,10 @@ struct ControlBar::Layout {
         }
         separator2Pos = separator2Start + SeparatorWidth / 2;
 
-        clipboardButtonEnd = separator2Start;
+        aboutButtonEnd = separator2Start;
+        aboutButtonStart = aboutButtonEnd - BtnWidth;
+
+        clipboardButtonEnd = aboutButtonStart;
         if(isClipboardButtonVisible) {
             clipboardButtonStart = clipboardButtonEnd - BtnWidth;
         } else {
@@ -882,6 +928,9 @@ struct ControlBar::Layout {
 
     int clipboardButtonStart;
     int clipboardButtonEnd;
+
+    int aboutButtonStart;
+    int aboutButtonEnd;
 
     int findTextStart;
     int findTextEnd;
@@ -1066,7 +1115,8 @@ void ControlBar::onMenuButtonPressed(weak_ptr<MenuButton> button) {
                 if(bookmarks->save()) {
                     setBookmarkID_({});
                 }
-            } else if(address_ != "browservice://bookmarks/") {
+            } else if(address_.rfind("browservice://", 0) != 0) {
+                // Browservice's own pages (bookmarks, about) are not bookmarked.
                 Bookmark bookmark;
                 bookmark.url = address_;
                 bookmark.title = pageTitle_;
@@ -1098,6 +1148,10 @@ void ControlBar::onMenuButtonPressed(weak_ptr<MenuButton> button) {
             eventHandler_,
             &ControlBarEventHandler::onClipboardButtonPressed
         );
+    }
+
+    if(button.lock() == aboutButton_) {
+        postTask(eventHandler_, &ControlBarEventHandler::onAboutButtonPressed);
     }
 
     if(button.lock() == backButton_) {
@@ -1166,6 +1220,7 @@ void ControlBar::afterConstruct_(shared_ptr<ControlBar> self) {
     openBookmarksButton_ = MenuButton::create(openBookmarksIcon, self, self);
     findButton_ = MenuButton::create(findIcon, self, self);
     clipboardButton_ = MenuButton::create(clipboardIcon, self, self);
+    aboutButton_ = MenuButton::create(aboutIcon, self, self);
     downloadButton_ = Button::create(self, self);
     findBar_ = FindBar::create(self, self);
 }
@@ -1224,6 +1279,9 @@ void ControlBar::widgetViewportUpdated_() {
     ));
     findButton_->setViewport(viewport.subRect(
         layout.findButtonStart, layout.findButtonEnd, 1, Height - 4
+    ));
+    aboutButton_->setViewport(viewport.subRect(
+        layout.aboutButtonStart, layout.aboutButtonEnd, 1, Height - 4
     ));
     if(qualitySelector_) {
         qualitySelector_->setViewport(viewport.subRect(
@@ -1401,7 +1459,8 @@ vector<shared_ptr<Widget>> ControlBar::widgetListChildren_() {
         goButton_,
         bookmarkToggleButton_,
         openBookmarksButton_,
-        findButton_
+        findButton_,
+        aboutButton_
     };
     if(showSoftNavigationButtons_) {
         children.push_back(backButton_);

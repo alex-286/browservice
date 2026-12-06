@@ -90,6 +90,22 @@ vector<int> sanitizeUTF8StringToCodePoints(string str) {
     return ret;
 }
 
+string htmlEscapeString(string str) {
+    string ret;
+    for(int point : sanitizeUTF8StringToCodePoints(move(str))) {
+        if(point <= 0 || point > 0x10FFFF) continue;
+        if(point == 0xD) continue;
+        if(
+            (point <= 0x1F || (point >= 0x7F && point <= 0x9F)) &&
+            point != 0x20 && point != 0x9 && point != 0xA && point != 0xC
+        ) continue;
+        if(point >= 0xFDD0 && point <= 0xFDEF) continue;
+        if((point & 0xFFFF) == 0xFFFE || (point & 0xFFFF) == 0xFFFF) continue;
+        ret += "&#" + toString(point) + ";";
+    }
+    return ret;
+}
+
 mt19937 createRNG() {
     static_assert(sizeof(random_device::result_type) == 4);
     static_assert(mt19937::word_size == 32);

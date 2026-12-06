@@ -1,5 +1,6 @@
 #include "scheme.hpp"
 
+#include "about.hpp"
 #include "bookmarks.hpp"
 
 namespace browservice {
@@ -110,6 +111,10 @@ CefRefPtr<CefResourceHandler> BrowserviceSchemeHandlerFactory::Create(
         status = 200;
         statusText = "OK";
         response = handleBookmarksRequest(request);
+    } else if(request->GetURL() == AboutPageURL) {
+        status = 200;
+        statusText = "OK";
+        response = getAboutPageHTML();
     }
     return new StaticResponseResourceHandler(status, move(statusText), move(response));
 }

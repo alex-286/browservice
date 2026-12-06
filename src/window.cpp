@@ -1,5 +1,6 @@
 #include "window.hpp"
 
+#include "about.hpp"
 #include "data_url.hpp"
 #include "globals.hpp"
 #include "key.hpp"
@@ -976,6 +977,16 @@ void Window::onClipboardButtonPressed() {
 
 void Window::onOpenBookmarksButtonPressed() {
     REQUIRE_UI_THREAD();
+    openBrowservicePage_("browservice://bookmarks/", "bookmark");
+}
+
+void Window::onAboutButtonPressed() {
+    REQUIRE_UI_THREAD();
+    openBrowservicePage_(AboutPageURL, "about");
+}
+
+void Window::openBrowservicePage_(string pageURL, string pageName) {
+    REQUIRE_UI_THREAD();
 
     if(state_ == Open) {
         bool openPopup = true;
@@ -983,14 +994,14 @@ void Window::onOpenBookmarksButtonPressed() {
             CefRefPtr<CefFrame> frame = browser_->GetMainFrame();
             if(frame) {
                 string url = frame->GetURL();
-                if(url == "about:blank" || url == "browservice://bookmarks/") {
+                if(url == "about:blank" || url.rfind("browservice://", 0) == 0) {
                     openPopup = false;
                 }
             }
         }
 
         if(openPopup) {
-            INFO_LOG("Bookmark button pressed in window ", handle_, ", opening bookmark popup");
+            INFO_LOG("The ", pageName, " button was pressed in window ", handle_, ", opening ", pageURL, " in a popup");
 
             shared_ptr<bool> allowAcceptCall(new bool);
             bool acceptCalled = false;
@@ -1006,10 +1017,10 @@ void Window::onOpenBookmarksButtonPressed() {
                 REQUIRE(newHandle);
                 REQUIRE(newHandle != handle_);
 
-                INFO_LOG("Creating bookmark popup window ", newHandle);
+                INFO_LOG("Creating ", pageName, " popup window ", newHandle);
 
                 shared_ptr<Window> newWindow =
-                    Window::tryCreate(eventHandler_, requestContext_, newHandle, "browservice://bookmarks/", showSoftNavigationButtons_);
+                    Window::tryCreate(eventHandler_, requestContext_, newHandle, pageURL, showSoftNavigationButtons_);
 
                 popupDenied = false;
                 return newWindow;
@@ -1021,11 +1032,11 @@ void Window::onOpenBookmarksButtonPressed() {
             *allowAcceptCall = false;
 
             if(popupDenied) {
-                WARNING_LOG("Creating bookmark popup window failed because request was denied");
+                WARNING_LOG("Creating ", pageName, " popup window failed because request was denied");
             }
         } else {
-            INFO_LOG("Bookmark button pressed in window ", handle_, ", navigating to bookmarks");
-            navigateToURI("browservice://bookmarks/");
+            INFO_LOG("The ", pageName, " button was pressed in window ", handle_, ", navigating to ", pageURL);
+            navigateToURI(pageURL);
         }
     }
 }

@@ -24,6 +24,7 @@ public:
     virtual void onStopFind(bool clearSelection) = 0;
     virtual void onClipboardButtonPressed() = 0;
     virtual void onOpenBookmarksButtonPressed() = 0;
+    virtual void onAboutButtonPressed() = 0;
 
     // -1 = back, 0 = refresh, 1 = forward.
     virtual void onNavigationButtonPressed(int direction) = 0;
@@ -123,6 +124,7 @@ private:
     shared_ptr<MenuButton> openBookmarksButton_;
     shared_ptr<MenuButton> findButton_;
     shared_ptr<MenuButton> clipboardButton_;
+    shared_ptr<MenuButton> aboutButton_;
 
     shared_ptr<TextLayout> qualityText_;
     shared_ptr<QualitySelector> qualitySelector_;

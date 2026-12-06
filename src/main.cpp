@@ -1,3 +1,4 @@
+#include "about.hpp"
 #include "globals.hpp"
 #include "server.hpp"
 #include "scheme.hpp"
@@ -293,6 +294,8 @@ int main(int argc, char* argv[]) {
         cerr << "ERROR: Loading vice plugin " << config->vicePlugin << " failed\n";
         return 1;
     }
+
+    initAboutPage(vicePlugin->getVersionString(), vicePlugin->getCreditsString());
 
     INFO_LOG("Initializing vice plugin ", config->vicePlugin);
     shared_ptr<ViceContext> viceCtx =

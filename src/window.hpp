@@ -131,6 +131,7 @@ public:
     virtual void onStopFind(bool clearSelection) override;
     virtual void onClipboardButtonPressed() override;
     virtual void onOpenBookmarksButtonPressed() override;
+    virtual void onAboutButtonPressed() override;
     virtual void onNavigationButtonPressed(int direction) override;
     virtual void onHomeButtonPressed() override;
 
@@ -147,6 +148,11 @@ public:
 private:
     // Class that implements CefClient interfaces for the window.
     class Client;
+
+    // Opens one of Browservice's own pages (such as browservice://bookmarks/) in a popup window,
+    // or in this window if it shows about:blank or another browservice:// page. pageName is used
+    // in log messages.
+    void openBrowservicePage_(string pageURL, string pageName);
 
     // To create a window:
     //   - Create the object using the private constructor.
