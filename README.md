@@ -31,7 +31,7 @@ An up-to-date Chromium renders each page on the server, and the client shows it 
 This is a maintained fork of [ttalvitie/browservice](https://github.com/ttalvitie/browservice), which is no longer maintained (see the notice below). The fork keeps Browservice working and its embedded Chromium up to date, so that it can be used safely again.
 
 - **Releases:** prebuilt binaries are on the [releases page of this fork](https://github.com/alex-286/browservice/releases). The links to releases further down in this README point to the original project, whose last release (v0.9.12.2) bundles Chromium 144.
-- **Version 0.9.13.0** (in preparation) is the first fork release. It moves to CEF 158 (Chromium 158.0.8127.108) and adds an About button to the control bar. See [CHANGELOG.md](CHANGELOG.md) for all changes.
+- **Version 0.9.13.0** (2026-12-07) is the first fork release. It moves to CEF 158 (Chromium 158.0.8127.108) and adds an About button to the control bar. See [CHANGELOG.md](CHANGELOG.md) for all changes.
 - **Same targets as before:** Linux AppImages for x86_64, aarch64 and armhf, and zip files for 64-bit and 32-bit Windows. The patched CEF tarballs needed to build Browservice yourself are published with each release, as before.
 - **Checksums:** each release has a `SHA256SUMS` file; check your download with `sha256sum -c SHA256SUMS --ignore-missing`.
 - **Identifying the fork:** `--version`, the startup log and the About page name the fork and link to this repository.

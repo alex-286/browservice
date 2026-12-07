@@ -20,10 +20,10 @@ From Windows with the WSL setup (see [tools/wsl/README.md](../wsl/README.md); ne
 
 ```powershell
 # Build the image in WSL Docker with the default (prebuilt) patched CEF
-.\tools\wsl\build.ps1 -DockerImage browservice:cef144-ubuntu24.04
+.\tools\wsl\build.ps1 -DockerImage browservice:cef158-ubuntu24.04
 
-# Also save it to out\browservice_cef144-ubuntu24.04.tar.gz for "docker load" on another machine
-.\tools\wsl\build.ps1 -DockerImage browservice:cef144-ubuntu24.04 -SaveImage
+# Also save it to out\browservice_cef158-ubuntu24.04.tar.gz for "docker load" on another machine
+.\tools\wsl\build.ps1 -DockerImage browservice:cef158-ubuntu24.04 -SaveImage
 
 # With a self-built patched CEF
 .\tools\wsl\build.ps1 -DockerImage browservice:cef158-ubuntu24.04 -Cef C:\path\to\patched_cef_x86_64.tar.bz2
@@ -91,5 +91,5 @@ two, override the entrypoint instead (`entrypoint: ["/opt/browservice/browservic
 To move the image to a machine without a registry:
 
 ```bash
-docker load < browservice_cef144-ubuntu24.04.tar.gz
+docker load < browservice_cef158-ubuntu24.04.tar.gz
 ```

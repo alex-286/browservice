@@ -20,8 +20,8 @@ param(
     [string]$Cef,
     # Git branch, commit or tag to build (default: the current commit).
     [string]$Ref = 'HEAD',
-    # CPUs and memory (MiB) of the QEMU machine. The build runs one compiler per CPU, and the CEF
-    # tests need about 1 GiB per compiler, so the memory defaults to 1 GiB per CPU (at least 4 GiB).
+    # CPUs and memory (MiB) of the QEMU machine. The build runs one compiler per CPU and needs about
+    # 1 GiB per compiler, so the memory defaults to 1 GiB per CPU (at least 4 GiB).
     # Too little memory makes the build hang, as the VM has no swap.
     [int]$Cpus = 16,
     [int]$MemoryMiB = 0,

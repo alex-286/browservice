@@ -8,7 +8,7 @@
     .\tools\wsl\build.ps1                       # incremental release build
     .\tools\wsl\build.ps1 -Config debug -Package
     .\tools\wsl\build.ps1 -Cef C:\cef\patched_cef_x86_64.tar.bz2
-    .\tools\wsl\build.ps1 -DockerImage browservice:cef144 -SaveImage   # image + out\browservice_cef144.tar.gz
+    .\tools\wsl\build.ps1 -DockerImage browservice:cef158 -SaveImage   # image + out\browservice_cef158.tar.gz
 #>
 param(
     [ValidateSet('release', 'debug')]

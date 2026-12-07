@@ -4,7 +4,7 @@ Changes in the [alex-286 fork](https://github.com/alex-286/browservice) of Brows
 releases of the original project up to 0.9.12.2, see the News section of the [README](README.md)
 and the [original releases page](https://github.com/ttalvitie/browservice/releases).
 
-## 0.9.13.0 (unreleased)
+## 0.9.13.0 (2026-12-07)
 
 The first release of the fork. It updates the embedded browser by 14 Chromium versions.
 
@@ -38,6 +38,8 @@ The first release of the fork. It updates the embedded browser by 14 Chromium ve
   (and Shift+Backspace forward) when the page does not use the key.
 - If CEF fails to start, the error message now includes CEF's exit code, to help find the cause
   ([upstream #169](https://github.com/ttalvitie/browservice/issues/169)).
+- Browservice builds with GCC 15 again (for example on Fedora 44): a missing `#include <cstdint>`
+  was added ([upstream #175](https://github.com/ttalvitie/browservice/issues/175)).
 
 ### Known issues
 
@@ -49,6 +51,8 @@ The first release of the fork. It updates the embedded browser by 14 Chromium ve
 
 - Browservice is now compiled as C++20, which the CEF 158 headers require. CEF 158 no longer ships
   `libEGL.so` and `libGLESv2.so`, so they are no longer copied to the build output.
+- The Windows build uses Visual Studio 2026, which Chromium 158 expects (CMake generator
+  `Visual Studio 18 2026`, CMake 4.2 or newer).
 - The patched CEF build (`tools/build_patched_cef.py`) runs on Debian 12 and has a check-only mode
   that compiles only the patched files, and a resume mode that continues an interrupted build.
 - New: scripts to build and run the Linux version in WSL on Windows (`tools/wsl`), and a Docker
