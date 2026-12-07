@@ -1,8 +1,8 @@
 # Windows build
 
-- Install Microsoft Visual Studio 2022
+- Install Microsoft Visual Studio 2026 (Chromium 158, used by CEF 158, expects it; CMake 4.2 or newer knows its generator `Visual Studio 18 2026`)
 - Obtain a CEF distribution with Browservice-specific patches (that make the embedded Chromium use an in-memory text-only clipboard that Browservice can access and enable changing the font rendering options) either by downloading it from the [Releases page](https://github.com/ttalvitie/browservice/releases) (name like `patched_cef_v*_windows*.tar.bz2`; only available starting from v0.9.9.2) or building it yourself as described below (note that this takes a lot of time, memory and disk space):
-    - Ensure that you have Python3 and the Visual Studio 2022 components mentioned in https://bitbucket.org/chromiumembedded/cef/wiki/AutomatedBuildSetup.md#markdown-header-windows-configuration installed
+    - Ensure that you have Python3 and the Visual Studio 2026 components mentioned in https://bitbucket.org/chromiumembedded/cef/wiki/AutomatedBuildSetup.md#markdown-header-windows-configuration installed
     - Run the script [tools/build_patched_cef.py](../tools/build_patched_cef.py) in a Command Prompt using a command like `python build_patched_cef.py C:\build patched_cef_windows64.tar.bz2 windows64` (replace `windows64` by `windows32` for 32-bit build; you may also replace `C:\build` with another short build directory path)
     - After the script has finished (typically after running for multiple hours), the patched CEF distribution is created in `patched_cef_windows64.tar.bz2`. You may remove the created build directory (`C:\build` in the command above); it will not be needed after the distribution has been built
 - Install Browservice dependencies:
@@ -24,10 +24,10 @@
     - Create a subdirectory named ´build´ for the CEF binary distribution directory, navigate to it in a commmand prompt and run one of the commands below:
         ```
         # For 32-bit builds
-        cmake -G "Visual Studio 17" -A Win32 ..
+        cmake -G "Visual Studio 18 2026" -A Win32 ..
 
         # For 64-bit builds
-        cmake -G "Visual Studio 17" -A x64 ..
+        cmake -G "Visual Studio 18 2026" -A x64 ..
         ```
         This creates a Visual Studio solution file `cef.sln` that we will use to build Browservice.
 - Build Browservice:
@@ -36,6 +36,6 @@
     - In the Solution Explorer, right-click `browservice` project and click Build. The complete Browservice binary distribution is generated in the subdirectory `browservice\Release` (or `browservice\Debug` for debug builds) under `build`.
 - If you want to create an official binary distribution:
     - Rename the `Release` directory to `browservice-v0.9.4.0-windowsXX` (replace `XX` by 32 or 64 depending on the target architecture)
-    - Copy the redistributable DLL files `msvcp140.dll`, `vcruntime140.dll` and `vcruntime140_1.dll` (the last one only on 64-bit builds; it does not exist on 32-bit) to the directory from MSVC redist folder of the correct architecture (something like `C:\Program Files\Microsoft Visual Studio\2022\Community\VC\Redist\MSVC\14.34.31931\xYY` where `YY` is `86` or `64` depending on the target architecture).
+    - Copy the redistributable DLL files `msvcp140.dll`, `vcruntime140.dll` and `vcruntime140_1.dll` (the last one only on 64-bit builds; it does not exist on 32-bit) to the directory from MSVC redist folder of the correct architecture (something like `C:\Program Files\Microsoft Visual Studio\18\Community\VC\Redist\MSVC\14.52.37025\xYY` where `YY` is `86` or `64` depending on the target architecture).
     - Compress the directory into a zip file with same name with `.zip` appended.
 - There is also a script [tools/build_windows.py](../tools/build_windows.py) for building the official Browservice binary distribution for Windows automatically
