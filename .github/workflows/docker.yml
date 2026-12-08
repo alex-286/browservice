@@ -1,0 +1,260 @@
+# Builds the Docker image of a release for linux/amd64 and linux/arm64 and publishes it on
+# ghcr.io/<owner>/browservice. See tools/docker/README.md.
+#
+# - When a release is published, its image is built from the release tag.
+# - Once a month, the image of the latest release is built again, so that it gets the current
+#   Ubuntu security updates. The release itself (Browservice and CEF) stays the same.
+# - "Run workflow" builds a given release tag, or the latest release if no tag is given.
+#
+# Each image is built from the patched CEF tarball attached to the release (checked against the
+# release's SHA256SUMS) and must pass a smoke test before it is pushed. Tags: the version (for
+# example 0.9.13.0), the version with the build date (0.9.13.0-20270107), and "latest" if the
+# release is the latest release of the repository.
+
+name: Docker image
+
+on:
+  release:
+    types: [published]
+  schedule:
+    - cron: "17 4 7 * *"  # 04:17 UTC on the 7th of every month
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "Release tag to build, for example v0.9.13.0 (empty: the latest release)"
+        required: false
+        default: ""
+
+permissions:
+  contents: read
+
+concurrency:
+  group: docker-image
+  cancel-in-progress: false
+
+jobs:
+  resolve:
+    name: Find the release
+    runs-on: ubuntu-24.04
+    outputs:
+      tag: ${{ steps.release.outputs.tag }}
+      version: ${{ steps.release.outputs.version }}
+      latest: ${{ steps.release.outputs.latest }}
+      image: ${{ steps.release.outputs.image }}
+      date: ${{ steps.release.outputs.date }}
+    steps:
+      - id: release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          EVENT_TAG: ${{ github.event.release.tag_name }}
+          INPUT_TAG: ${{ inputs.tag }}
+        run: |
+          set -euo pipefail
+          latest_tag=$(gh release view -R "$GITHUB_REPOSITORY" --json tagName --jq .tagName)
+          tag=${EVENT_TAG:-${INPUT_TAG:-$latest_tag}}
+          if ! [[ $tag =~ ^v[0-9]+(\.[0-9]+)+$ ]]; then
+            echo "::error::Not a release tag: $tag"
+            exit 1
+          fi
+          gh release view "$tag" -R "$GITHUB_REPOSITORY" --json tagName > /dev/null
+          {
+            echo "tag=$tag"
+            echo "version=${tag#v}"
+            echo "latest=$([ "$tag" = "$latest_tag" ] && echo true || echo false)"
+            echo "image=ghcr.io/${GITHUB_REPOSITORY_OWNER,,}/browservice"
+            echo "date=$(date -u +%Y%m%d)"
+          } >> "$GITHUB_OUTPUT"
+          echo "Building $tag (latest release: $latest_tag)"
+
+  build:
+    name: Build ${{ matrix.arch }}
+    needs: resolve
+    strategy:
+      matrix:
+        include:
+          - arch: amd64
+            runner: ubuntu-24.04
+            cef: patched_cef_x86_64.tar.bz2
+          - arch: arm64
+            runner: ubuntu-24.04-arm
+            cef: patched_cef_aarch64.tar.bz2
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 90
+    permissions:
+      contents: read
+      packages: write
+    env:
+      TAG: ${{ needs.resolve.outputs.tag }}
+      VERSION: ${{ needs.resolve.outputs.version }}
+      IMAGE: ${{ needs.resolve.outputs.image }}
+      CEF: ${{ matrix.cef }}
+      TEST_IMAGE: browservice-test:${{ matrix.arch }}
+    steps:
+      - name: Check out the release
+        uses: actions/checkout@v7
+        with:
+          ref: ${{ needs.resolve.outputs.tag }}
+          persist-credentials: false
+
+      - name: Find the release commit
+        id: src
+        run: echo "sha=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
+
+      - name: Download the patched CEF from the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/cef"
+          cd "$RUNNER_TEMP/cef"
+          # A release created in the web interface may get its files a little after publishing.
+          for i in $(seq 1 30); do
+            if gh release download "$TAG" -R "$GITHUB_REPOSITORY" -p "$CEF" -p SHA256SUMS --clobber; then
+              break
+            fi
+            if [ "$i" = 30 ]; then
+              echo "::error::$CEF or SHA256SUMS is missing in release $TAG"
+              exit 1
+            fi
+            echo "Waiting for the release files ($i/30)"
+            sleep 60
+          done
+          grep -E "^[0-9a-f]{64}  $CEF\$" SHA256SUMS | sha256sum -c -
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@v4
+
+      - name: Build the image
+        uses: docker/build-push-action@v7
+        with:
+          context: .
+          file: tools/docker/Dockerfile
+          build-contexts: cef=${{ runner.temp }}/cef
+          build-args: CEF_TARBALL=${{ matrix.cef }}
+          platforms: linux/${{ matrix.arch }}
+          pull: true
+          load: true
+          tags: ${{ env.TEST_IMAGE }}
+          labels: |
+            org.opencontainers.image.version=${{ needs.resolve.outputs.version }}
+            org.opencontainers.image.revision=${{ steps.src.outputs.sha }}
+
+      - name: Smoke test
+        run: |
+          set -uo pipefail
+          # --version prints the versions and exits with status 1.
+          docker run --rm --entrypoint /opt/browservice/browservice "$TEST_IMAGE" --version | tee version.txt || true
+          if ! grep -q "^Browservice $VERSION " version.txt; then
+            echo "::error::--version does not report Browservice $VERSION"
+            exit 1
+          fi
+
+          docker run -d --name smoke --shm-size=1g -p 127.0.0.1:8080:8080 "$TEST_IMAGE"
+          ok=false
+          # Opening the start page makes Browservice create a browser window.
+          for i in $(seq 1 60); do
+            if curl -fsS -o /dev/null http://127.0.0.1:8080/; then ok=true; break; fi
+            [ "$(docker inspect -f '{{.State.Running}}' smoke)" = true ] || break
+            sleep 2
+          done
+          if $ok; then
+            ok=false
+            for i in $(seq 1 60); do
+              if docker logs smoke 2>&1 | grep -q "CEF browser for window 1 created"; then ok=true; break; fi
+              sleep 2
+            done
+          fi
+          # The browser must still be running a while later.
+          sleep 10
+          [ "$(docker inspect -f '{{.State.Running}}' smoke)" = true ] || ok=false
+          docker logs smoke 2>&1 | grep -q "PANIC" && ok=false
+          docker logs smoke 2>&1 | grep -v "dbus" | tail -n 30
+          docker rm -f smoke > /dev/null
+          if ! $ok; then
+            echo "::error::Smoke test failed: Browservice did not open a browser window"
+            exit 1
+          fi
+          echo "Smoke test passed"
+
+      - name: Log in to ghcr.io
+        uses: docker/login-action@v4
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ github.token }}
+
+      # Reuses the layers of the tested build above (same builder), so the pushed image is the
+      # tested one. It is pushed by digest only; the publish job gives both architectures their tags.
+      - name: Push the image
+        id: push
+        uses: docker/build-push-action@v7
+        with:
+          context: .
+          file: tools/docker/Dockerfile
+          build-contexts: cef=${{ runner.temp }}/cef
+          build-args: CEF_TARBALL=${{ matrix.cef }}
+          platforms: linux/${{ matrix.arch }}
+          labels: |
+            org.opencontainers.image.version=${{ needs.resolve.outputs.version }}
+            org.opencontainers.image.revision=${{ steps.src.outputs.sha }}
+          outputs: type=image,name=${{ env.IMAGE }},push-by-digest=true,name-canonical=true,push=true
+
+      - name: Save the digest
+        env:
+          DIGEST: ${{ steps.push.outputs.digest }}
+        run: |
+          mkdir -p "$RUNNER_TEMP/digests"
+          touch "$RUNNER_TEMP/digests/${DIGEST#sha256:}"
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: digests-${{ matrix.arch }}
+          path: ${{ runner.temp }}/digests/*
+          if-no-files-found: error
+          retention-days: 1
+
+  publish:
+    name: Publish the tags
+    needs: [resolve, build]
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+      packages: write
+    env:
+      VERSION: ${{ needs.resolve.outputs.version }}
+      IMAGE: ${{ needs.resolve.outputs.image }}
+      LATEST: ${{ needs.resolve.outputs.latest }}
+      DATE: ${{ needs.resolve.outputs.date }}
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          path: ${{ runner.temp }}/digests
+          pattern: digests-*
+          merge-multiple: true
+
+      - uses: docker/setup-buildx-action@v4
+
+      - uses: docker/login-action@v4
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ github.token }}
+
+      - name: Tag both architectures together
+        run: |
+          set -euo pipefail
+          cd "$RUNNER_TEMP/digests"
+          tags=(-t "$IMAGE:$VERSION" -t "$IMAGE:$VERSION-$DATE")
+          if [ "$LATEST" = true ]; then tags+=(-t "$IMAGE:latest"); fi
+          sources=()
+          for digest in *; do sources+=("$IMAGE@sha256:$digest"); done
+          [ "${#sources[@]}" = 2 ] || { echo "::error::Expected 2 digests, found ${#sources[@]}"; exit 1; }
+          docker buildx imagetools create "${tags[@]}" \
+            --annotation "index:org.opencontainers.image.title=Browservice" \
+            --annotation "index:org.opencontainers.image.description=Browse the modern web on historical browsers: Browservice $VERSION with an up-to-date Chromium" \
+            --annotation "index:org.opencontainers.image.source=https://github.com/$GITHUB_REPOSITORY" \
+            --annotation "index:org.opencontainers.image.licenses=MIT" \
+            --annotation "index:org.opencontainers.image.version=$VERSION" \
+            "${sources[@]}"
+          docker buildx imagetools inspect "$IMAGE:$VERSION"
+          echo "Published: ${tags[*]}" | sed 's/-t //g' >> "$GITHUB_STEP_SUMMARY"

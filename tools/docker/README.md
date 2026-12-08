@@ -13,6 +13,39 @@ it with its runtime dependencies in an Ubuntu 24.04 image:
 - Fonts: Liberation, DejaVu and Noto (including CJK and color emoji). Verdana, which the
   Browservice toolbar is designed for, is not included for licensing reasons.
 
+## Prebuilt image
+
+Each release is published as `ghcr.io/alex-286/browservice` for `linux/amd64` and `linux/arm64`;
+Docker picks the right one. It also runs on macOS with Docker Desktop or OrbStack, including Apple
+Silicon Macs.
+
+```bash
+docker run -d --name browservice --shm-size=2g -p 127.0.0.1:8080:8080 \
+    ghcr.io/alex-286/browservice:latest
+```
+
+Then open `http://127.0.0.1:8080/` (or the server's address, if you publish the port to your
+network; see the warning under [Running](#running)). For a setup that keeps the bookmarks and
+limits what the container can do, use the `docker-compose.yml` under [Running](#running).
+
+Tags:
+
+| Tag | Meaning |
+|---|---|
+| `latest` | The latest release. |
+| `0.9.13.0` | A given release, always with the current Ubuntu updates of its last rebuild. |
+| `0.9.13.0-20270107` | One build of a release, never changed afterwards; use it to pin an exact image. |
+
+The images are built by the GitHub workflow
+[.github/workflows/docker.yml](../../.github/workflows/docker.yml): when a release is published,
+and once a month again for the latest release, so that its Ubuntu packages get their security
+updates. Each image is built from the patched CEF tarball of its release and must pass a smoke test
+(it opens a browser window) before it is published. To update a running container:
+
+```bash
+docker compose pull && docker compose up -d
+```
+
 ## Building
 
 From Windows with the WSL setup (see [tools/wsl/README.md](../wsl/README.md); needs Docker in WSL,
@@ -44,7 +77,8 @@ Example `docker-compose.yml` with the recommended hardening:
 ```yaml
 services:
   browservice:
-    image: browservice:cef158-ubuntu24.04
+    # The prebuilt image; for a self-built one use its tag, e.g. browservice:cef158-ubuntu24.04
+    image: ghcr.io/alex-286/browservice:latest
     container_name: browservice
     restart: unless-stopped
     shm_size: '2gb'

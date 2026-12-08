@@ -4,6 +4,16 @@ Changes in the [alex-286 fork](https://github.com/alex-286/browservice) of Brows
 releases of the original project up to 0.9.12.2, see the News section of the [README](README.md)
 and the [original releases page](https://github.com/ttalvitie/browservice/releases).
 
+## Unreleased
+
+### New
+
+- A Docker image of each release, `ghcr.io/alex-286/browservice`, for `linux/amd64` and
+  `linux/arm64`. A GitHub workflow builds it from the release's patched CEF when a release is
+  published, tests that it opens a browser window, and builds the latest release again every month
+  so that its Ubuntu packages get their security updates. The image of 0.9.13.0 is published too.
+  See [tools/docker/README.md](tools/docker/README.md).
+
 ## 0.9.13.0 (2026-12-07)
 
 The first release of the fork. It updates the embedded browser by 14 Chromium versions.

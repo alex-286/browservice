@@ -33,6 +33,7 @@ This is a maintained fork of [ttalvitie/browservice](https://github.com/ttalviti
 - **Releases:** prebuilt binaries are on the [releases page of this fork](https://github.com/alex-286/browservice/releases).
 - **Version 0.9.13.0** (2026-12-07) is the first fork release. It moves to CEF 158 (Chromium 158.0.8127.108) and adds an About button to the control bar. See [CHANGELOG.md](CHANGELOG.md) for all changes.
 - **Same targets as before:** Linux AppImages for x86_64, aarch64 and armhf, and zip files for 64-bit and 32-bit Windows. The patched CEF tarballs needed to build Browservice yourself are published with each release, as before.
+- **Docker image:** `ghcr.io/alex-286/browservice` for x86_64 and ARM64, rebuilt every month with the current Ubuntu security updates (see [Docker](#docker)).
 - **Checksums:** each release has a `SHA256SUMS` file; check your download with `sha256sum -c SHA256SUMS --ignore-missing`.
 - **Identifying the fork:** `--version`, the startup log and the About page name the fork and link to this repository.
 - **Issues and pull requests** for the fork go to [this repository](https://github.com/alex-286/browservice/issues), not to the original one.
@@ -182,7 +183,7 @@ The client support has been tested using the procedure documented in the `test` 
 
 ## Setup
 
-A Browservice setup consists of two machines; the Browservice proxy server and the client. Currently, supported operating systems for the proxy server are Linux (x86_64, ARM and ARM64) and Windows (x86 and x86_64). The proxy server should also have sufficient memory and CPU performance to run the Chromium browser. Due to the Linux kernel features required by the Chromium security sandbox, it is difficult to get the Browservice proxy to run in a Docker container; users of operating systems other than Linux or Windows should typically run the Browservice proxy server in a Linux virtual machine.
+A Browservice setup consists of two machines; the Browservice proxy server and the client. Currently, supported operating systems for the proxy server are Linux (x86_64, ARM and ARM64) and Windows (x86 and x86_64). The proxy server should also have sufficient memory and CPU performance to run the Chromium browser. On other operating systems, such as macOS, run the [Docker image](#docker) or a Linux virtual machine.
 
 For the client, many different operating systems and browsers should work, but the greatest chance of success is achieved using an OS-browser-combination that is close to one of the entries in the [table of supported client browsers](#supported-client-browsers). The performance of the different client browsers have not been benchmarked, but as a rule of thumb for Windows systems, the newest version of Internet Explorer available for the system is typically the fastest.
 
@@ -194,7 +195,7 @@ Here is one example of a mobile hardware Browservice setup that has shown to be 
 
 ### Running the Browservice proxy
 
-This section provides instructions for running the Browservice proxy server using prebuilt binary bundles on [Linux](#linux) and [Windows](#windows). If you want to build Browservice from source instead of using prebuilt binaries, you can follow the instructions in [BUILD.md](BUILD.md).
+This section provides instructions for running the Browservice proxy server using prebuilt binary bundles on [Linux](#linux) and [Windows](#windows), or the [Docker image](#docker). If you want to build Browservice from source instead of using prebuilt binaries, you can follow the instructions in [BUILD.md](BUILD.md).
 
 #### Linux
 
@@ -232,7 +233,17 @@ browservice.exe
 
 If you do not want to use the Command Prompt, you may also click `browservice.exe` directly from File Explorer (a console window containing the log opens automatically); to pass command line options, you can use a shortcut or a batch file.
 
-For more information on running and configuring the proxy server, continue to the next section.
+For more information on running and configuring the proxy server, continue to the [proxy server configuration](#proxy-server-configuration) section.
+
+#### Docker
+
+Each release is also available as a Docker image for x86_64 and ARM64 (`linux/amd64` and `linux/arm64`), for example for a NAS, a Raspberry Pi with a 64-bit OS, Linux distributions too old for the AppImage, or macOS with Docker Desktop:
+
+```
+docker run -d --name browservice --shm-size=2g -p 127.0.0.1:8080:8080 ghcr.io/alex-286/browservice:latest
+```
+
+Then open `http://127.0.0.1:8080/`. The image is rebuilt every month with the current Ubuntu security updates. A `docker-compose.yml` that keeps the bookmarks and limits what the container can do, the image tags, and how to build the image yourself are described in [tools/docker/README.md](tools/docker/README.md). Options for Browservice are added after the image name; the listen address and the Chromium arguments are set by the image.
 
 #### Proxy server configuration
 
