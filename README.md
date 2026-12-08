@@ -28,9 +28,9 @@ An up-to-date Chromium renders each page on the server, and the client shows it 
 
 ## About this fork
 
-This is a maintained fork of [ttalvitie/browservice](https://github.com/ttalvitie/browservice), which is no longer maintained (see the notice below). The fork keeps Browservice working and its embedded Chromium up to date, so that it can be used safely again.
+This is a maintained fork of [ttalvitie/browservice](https://github.com/ttalvitie/browservice), which is no longer maintained (see [History](#history) below). The fork keeps Browservice working and its embedded Chromium up to date, so that it can be used safely again.
 
-- **Releases:** prebuilt binaries are on the [releases page of this fork](https://github.com/alex-286/browservice/releases). The links to releases further down in this README point to the original project, whose last release (v0.9.12.2) bundles Chromium 144.
+- **Releases:** prebuilt binaries are on the [releases page of this fork](https://github.com/alex-286/browservice/releases).
 - **Version 0.9.13.0** (2026-12-07) is the first fork release. It moves to CEF 158 (Chromium 158.0.8127.108) and adds an About button to the control bar. See [CHANGELOG.md](CHANGELOG.md) for all changes.
 - **Same targets as before:** Linux AppImages for x86_64, aarch64 and armhf, and zip files for 64-bit and 32-bit Windows. The patched CEF tarballs needed to build Browservice yourself are published with each release, as before.
 - **Checksums:** each release has a `SHA256SUMS` file; check your download with `sha256sum -c SHA256SUMS --ignore-missing`.
@@ -39,29 +39,21 @@ This is a maintained fork of [ttalvitie/browservice](https://github.com/ttalviti
 
 The fork keeps the version numbering, the command line options and the name of the original project. Browservice remains MIT licensed; the original copyright belongs to Topi Talvitie.
 
----
+### History
 
-## ⚠️ UNMAINTAINED (2026-09-11)
+On 2026-09-11 the original author, [@ttalvitie](https://github.com/ttalvitie/), declared Browservice unmaintained and encouraged forks. He also warned that his last release, v0.9.12.2 with Chromium 144, would no longer get security updates. His full notice is in the [original repository](https://github.com/ttalvitie/browservice#readme). This fork continues the project from there, and its releases replace v0.9.12.2.
 
-**Browservice is no longer maintained.** I, [@ttalvitie](https://github.com/ttalvitie/), will not be making new releases, providing updated binaries, fixing bugs, answering issues or reviewing pull requests.
-
-**Security warning:** the final release (v0.9.12.2, 2026-02-09) bundles a Chromium version from early 2026, and I will not be updating it. The security model of Browservice rests on the premise that the embedded Chromium browser is kept up to date; that premise no longer holds for these binaries, and will hold less and less as time passes. To keep using Browservice safely, build it against a current CEF release yourself. I apologize for the delay in this decision; in the [2024 notice](https://github.com/ttalvitie/browservice/blob/v0.9.12.2/README.md#notice-2024-06-27) I said I would focus on providing up-to-date builds, and at the time of writing there has already been a gap of several months.
-
-**Forking is encouraged.** Browservice is MIT licensed, so anyone may fork, modify, build and distribute it without asking me.
-
-The issue tracker is left open so existing reports stay readable and users can help each other, but I will not respond to anything in it.
-
-Thank you to everyone who used, tested and gave feedback on Browservice over the years.
-
----
-
-*Everything below this line is the README as it was at the end of maintenance (2026-02-09, v0.9.12.2) and is kept unchanged. It describes the project in the present tense and mentions possible future work; read it with the notice above in mind.*
+The rest of this README comes from the original project. The fork updates it where things changed, such as the download links and the News.
 
 ---
 
 A web "proxy" server that enables browsing the modern web on historical browsers. It works by rendering the browser viewport into images, which are then shown by a JavaScript application running on the client browser.
 
 ## News
+
+2026-12-07: [Browservice 0.9.13.0](https://github.com/alex-286/browservice/releases/tag/v0.9.13.0) has been released, the first release of this fork. It updates the embedded browser from Chromium 144 to Chromium 158 (CEF 158.0.7), fixes Backspace in text fields that are focused when a page opens, and adds an About button to the control bar. See [CHANGELOG.md](CHANGELOG.md) for all changes.
+
+2026-09-11: The original author ended the maintenance of Browservice (see [History](#history)).
 
 2026-02-09: [Browservice 0.9.12.2](https://github.com/ttalvitie/browservice/releases/tag/v0.9.12.2) has been released.
 
@@ -208,7 +200,7 @@ This section provides instructions for running the Browservice proxy server usin
 
 The AppImage is the easiest way to get the Browservice proxy server running on Linux starting from version 0.9.2.2, and it should work directly on any up-to-date Linux distribution for the x86_64, ARM or ARM64 CPU architecture. 
 
-On the proxy server, download the AppImage file `browservice-RELEASE-ARCH.AppImage` for the [latest release](https://github.com/ttalvitie/browservice/releases). `ARCH` should match the architecture of your Linux installation (for most modern PCs it is `x86_64`; for Raspberry Pi OS it is `armhf`, and for 64-bit Linux installations on Raspberry Pi it is `aarch64`).
+On the proxy server, download the AppImage file `browservice-RELEASE-ARCH.AppImage` for the [latest release](https://github.com/alex-286/browservice/releases). `ARCH` should match the architecture of your Linux installation (for most modern PCs it is `x86_64`; for Raspberry Pi OS it is `armhf`, and for 64-bit Linux installations on Raspberry Pi it is `aarch64`).
 
 Navigate to the directory containing the downloaded AppImage file and make it executable by running the following command (replacing `RELEASE` and `ARCH` by the actual release and architecture in the downloaded file):
 
@@ -232,7 +224,7 @@ For more information on running and configuring the proxy server, continue to th
 
 #### Windows
 
-For Windows, the prebuilt binaries are distributed in a zip file `browservice-RELEASE-windowsBITS.zip` (BITS is either 32 or 64; the 64-bit version should be used on most modern Windows PCs). To run Browservice, download the correct zip file for the [latest release](https://github.com/ttalvitie/browservice/releases), extract it, open a Command Prompt, navigate to the extracted directory and run the following command:
+For Windows, the prebuilt binaries are distributed in a zip file `browservice-RELEASE-windowsBITS.zip` (BITS is either 32 or 64; the 64-bit version should be used on most modern Windows PCs). To run Browservice, download the correct zip file for the [latest release](https://github.com/alex-286/browservice/releases), extract it, open a Command Prompt, navigate to the extracted directory and run the following command:
 
 ```
 browservice.exe
