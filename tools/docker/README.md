@@ -34,7 +34,7 @@ Tags:
 |---|---|
 | `latest` | The latest release. |
 | `0.9.13.0` | A given release, always with the current Ubuntu updates of its last rebuild. |
-| `0.9.13.0-20270107` | One build of a release, never changed afterwards; use it to pin an exact image. |
+| `0.9.13.0-20270107` | One build of a release, never changed afterwards; use it to pin an exact image. A second build on the same day gets `.2`, `.3` and so on. |
 
 The images are built by the GitHub workflow
 [.github/workflows/docker.yml](../../.github/workflows/docker.yml): when a release is published,

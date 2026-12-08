@@ -8,8 +8,8 @@
 #
 # Each image is built from the patched CEF tarball attached to the release (checked against the
 # release's SHA256SUMS) and must pass a smoke test before it is pushed. Tags: the version (for
-# example 0.9.13.0), the version with the build date (0.9.13.0-20270107), and "latest" if the
-# release is the latest release of the repository.
+# example 0.9.13.0), the version with the build date (0.9.13.0-20270107; a second build on the
+# same day gets 0.9.13.0-20270107.2), and "latest" if the release is the latest release.
 
 name: Docker image
 
@@ -197,6 +197,8 @@ jobs:
           labels: |
             org.opencontainers.image.version=${{ needs.resolve.outputs.version }}
             org.opencontainers.image.revision=${{ steps.src.outputs.sha }}
+          # No build attestation: registries list it as a third, "unknown/unknown" platform.
+          provenance: false
           outputs: type=image,name=${{ env.IMAGE }},push-by-digest=true,name-canonical=true,push=true
 
       - name: Save the digest
@@ -244,7 +246,14 @@ jobs:
         run: |
           set -euo pipefail
           cd "$RUNNER_TEMP/digests"
-          tags=(-t "$IMAGE:$VERSION" -t "$IMAGE:$VERSION-$DATE")
+          # The dated tag never changes once published: a second build on the same day gets .2, .3, ...
+          dated="$VERSION-$DATE"
+          n=1
+          while docker buildx imagetools inspect "$IMAGE:$dated" > /dev/null 2>&1; do
+            n=$((n + 1))
+            dated="$VERSION-$DATE.$n"
+          done
+          tags=(-t "$IMAGE:$VERSION" -t "$IMAGE:$dated")
           if [ "$LATEST" = true ]; then tags+=(-t "$IMAGE:latest"); fi
           sources=()
           for digest in *; do sources+=("$IMAGE@sha256:$digest"); done
