@@ -26,6 +26,8 @@ An up-to-date Chromium renders each page on the server, and the client shows it 
 
 </div>
 
+A web "proxy" server that enables browsing the modern web on historical browsers. It works by rendering the browser viewport into images, which are then shown by a JavaScript application running on the client browser.
+
 ## About this fork
 
 This is a maintained fork of [ttalvitie/browservice](https://github.com/ttalvitie/browservice), which is no longer maintained (see [History](#history) below). The fork keeps Browservice working and its embedded Chromium up to date, so that it can be used safely again.
@@ -43,12 +45,6 @@ The fork keeps the version numbering, the command line options and the name of t
 ### History
 
 On 2026-09-11 the original author, [@ttalvitie](https://github.com/ttalvitie/), declared Browservice unmaintained and encouraged forks. He also warned that his last release, v0.9.12.2 with Chromium 144, would no longer get security updates. His full notice is in the [original repository](https://github.com/ttalvitie/browservice#readme). This fork continues the project from there, and its releases replace v0.9.12.2.
-
-The rest of this README comes from the original project. The fork updates it where things changed, such as the download links and the News.
-
----
-
-A web "proxy" server that enables browsing the modern web on historical browsers. It works by rendering the browser viewport into images, which are then shown by a JavaScript application running on the client browser.
 
 ## News
 
