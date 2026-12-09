@@ -45,6 +45,7 @@ jobs:
       latest: ${{ steps.release.outputs.latest }}
       image: ${{ steps.release.outputs.image }}
       date: ${{ steps.release.outputs.date }}
+      chromium: ${{ steps.release.outputs.chromium }}
     steps:
       - id: release
         env:
@@ -60,12 +61,16 @@ jobs:
             exit 1
           fi
           gh release view "$tag" -R "$GITHUB_REPOSITORY" --json tagName > /dev/null
+          # The Chromium major version the release's CEF was built with (for the image description)
+          chromium=$(gh api "repos/$GITHUB_REPOSITORY/contents/tools/linux_cef_build_docker_image/install/install.sh?ref=$tag" \
+              --jq .content | base64 -d | sed -n 's/^chromium_version=\([0-9]*\)\..*/\1/p' || true)
           {
             echo "tag=$tag"
             echo "version=${tag#v}"
             echo "latest=$([ "$tag" = "$latest_tag" ] && echo true || echo false)"
             echo "image=ghcr.io/${GITHUB_REPOSITORY_OWNER,,}/browservice"
             echo "date=$(date -u +%Y%m%d)"
+            echo "chromium=$chromium"
           } >> "$GITHUB_OUTPUT"
           echo "Building $tag (latest release: $latest_tag)"
 
@@ -248,6 +253,7 @@ jobs:
       IMAGE: ${{ needs.resolve.outputs.image }}
       LATEST: ${{ needs.resolve.outputs.latest }}
       DATE: ${{ needs.resolve.outputs.date }}
+      CHROMIUM: ${{ needs.resolve.outputs.chromium }}
     steps:
       - uses: actions/download-artifact@v8
         with:
@@ -279,9 +285,14 @@ jobs:
           sources=()
           for digest in *; do sources+=("$IMAGE@sha256:$digest"); done
           [ "${#sources[@]}" = 2 ] || { echo "::error::Expected 2 digests, found ${#sources[@]}"; exit 1; }
+          # Shown on the package page on GitHub (plain text, at most 512 characters)
+          browser="An up-to-date Chromium"
+          if [ -n "$CHROMIUM" ]; then browser="Chromium $CHROMIUM"; fi
+          description="Browservice $VERSION: browse the modern web on historical browsers (Internet Explorer, Netscape, Opera and others). $browser renders each page on the server, and the client shows it as images. No login and plain HTTP: publish the port only to networks you trust. Setup, docker-compose.yml and security notes: https://github.com/$GITHUB_REPOSITORY/tree/master/tools/docker"
+          [ "${#description}" -le 512 ] || { echo "::error::Description too long (${#description} characters)"; exit 1; }
           docker buildx imagetools create "${tags[@]}" \
             --annotation "index:org.opencontainers.image.title=Browservice" \
-            --annotation "index:org.opencontainers.image.description=Browse the modern web on historical browsers: Browservice $VERSION with an up-to-date Chromium" \
+            --annotation "index:org.opencontainers.image.description=$description" \
             --annotation "index:org.opencontainers.image.source=https://github.com/$GITHUB_REPOSITORY" \
             --annotation "index:org.opencontainers.image.licenses=MIT" \
             --annotation "index:org.opencontainers.image.version=$VERSION" \
