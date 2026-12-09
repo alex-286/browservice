@@ -239,7 +239,7 @@ Each release is also available as a Docker image for x86_64 and ARM64 (`linux/am
 docker run -d --name browservice --shm-size=2g -p 127.0.0.1:8080:8080 ghcr.io/alex-286/browservice:latest
 ```
 
-Then open `http://127.0.0.1:8080/`. The image is rebuilt every month with the current Ubuntu security updates. A `docker-compose.yml` that keeps the bookmarks and limits what the container can do, the image tags, and how to build the image yourself are described in [tools/docker/README.md](tools/docker/README.md). Options for Browservice are added after the image name; the listen address and the Chromium arguments are set by the image.
+Then open `http://127.0.0.1:8080/`. The image is rebuilt every month with the current Ubuntu security updates. A `docker-compose.yml` that keeps the bookmarks and limits what the container can do, the image tags, and how to build the image yourself are described in [tools/docker/README.md](tools/docker/README.md). Read its [security notes](tools/docker/README.md#security) before you make the port reachable from other machines. Options for Browservice are added after the image name; the listen address and the Chromium arguments are set by the image.
 
 #### Proxy server configuration
 

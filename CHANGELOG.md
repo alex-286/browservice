@@ -14,6 +14,15 @@ and the [original releases page](https://github.com/ttalvitie/browservice/releas
   so that its Ubuntu packages get their security updates. The image of 0.9.13.0 is published too.
   See [tools/docker/README.md](tools/docker/README.md).
 
+### Security
+
+- The Docker image has no setuid or setgid programs any more, so no program in it can raise its
+  privileges, even without `no-new-privileges`.
+- The `docker-compose.yml` example in tools/docker/README.md is hardened further: a read-only image
+  with `noexec` tmpfs mounts for `/tmp` and Chromium's profile, a process limit, and the port
+  published only on `127.0.0.1` by default. A new security section explains the risks of running
+  Browservice in a container and how to limit them.
+
 ## 0.9.13.0 (2026-12-07)
 
 The first release of the fork. It updates the embedded browser by 14 Chromium versions.

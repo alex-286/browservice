@@ -96,6 +96,12 @@ RUN userdel --remove ubuntu 2>/dev/null || true; \
     && mkdir -p /home/browservice/.browservice/cef \
     && chown -R browservice:browservice /home/browservice/.browservice
 
+# Remove the setuid/setgid bits of the programs in the base image (su, passwd, mount, ...), so that
+# no program in the image can raise its privileges, even when the container runs without
+# no-new-privileges.
+RUN find / -xdev -perm /6000 -type f -exec chmod a-s {} + \
+    && if find / -xdev -perm /6000 -type f | grep .; then exit 1; fi
+
 COPY --chmod=755 tools/docker/entrypoint.sh /entrypoint.sh
 
 USER browservice
