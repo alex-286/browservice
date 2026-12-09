@@ -6,8 +6,11 @@
 #   Ubuntu security updates. The release itself (Browservice and CEF) stays the same.
 # - "Run workflow" builds a given release tag, or the latest release if no tag is given.
 #
-# Each image is built from the patched CEF tarball attached to the release (checked against the
-# release's SHA256SUMS) and must pass a smoke test before it is pushed. Tags: the version (for
+# Each image is built from the source code and the patched CEF tarball of the release (the tarball
+# checked against the release's SHA256SUMS), but with the Docker files (tools/docker: Dockerfile,
+# entrypoint) of the commit the workflow runs from, so that packaging and hardening fixes reach the
+# next manual or monthly build without a new release. Each image must pass a smoke test before it
+# is pushed. Tags: the version (for
 # example 0.9.13.0), the version with the build date (0.9.13.0-20270107; a second build on the
 # same day gets 0.9.13.0-20270107.2), and "latest" if the release is the latest release.
 
@@ -100,6 +103,22 @@ jobs:
         id: src
         run: echo "sha=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
 
+      # Only the Docker files come from the commit the workflow runs from (see the top of the file).
+      - name: Check out the current Docker files
+        uses: actions/checkout@v7
+        with:
+          path: workflow-ref
+          sparse-checkout: tools/docker
+          persist-credentials: false
+
+      - name: Use the current Docker files
+        run: |
+          set -euo pipefail
+          rm -rf tools/docker
+          cp -r workflow-ref/tools/docker tools/docker
+          rm -rf workflow-ref
+          git status --short tools/docker
+
       - name: Download the patched CEF from the release
         env:
           GH_TOKEN: ${{ github.token }}
@@ -138,6 +157,7 @@ jobs:
           labels: |
             org.opencontainers.image.version=${{ needs.resolve.outputs.version }}
             org.opencontainers.image.revision=${{ steps.src.outputs.sha }}
+            browservice.docker-files-revision=${{ github.sha }}
 
       - name: Smoke test
         run: |
@@ -197,6 +217,7 @@ jobs:
           labels: |
             org.opencontainers.image.version=${{ needs.resolve.outputs.version }}
             org.opencontainers.image.revision=${{ steps.src.outputs.sha }}
+            browservice.docker-files-revision=${{ github.sha }}
           # No build attestation: registries list it as a third, "unknown/unknown" platform.
           provenance: false
           outputs: type=image,name=${{ env.IMAGE }},push-by-digest=true,name-canonical=true,push=true
