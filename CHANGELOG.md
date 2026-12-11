@@ -4,7 +4,10 @@ Changes in the [alex-286 fork](https://github.com/alex-286/browservice) of Brows
 releases of the original project up to 0.9.12.2, see the News section of the [README](README.md)
 and the [original releases page](https://github.com/ttalvitie/browservice/releases).
 
-## Unreleased
+## 0.9.13.1 (2026-12-12)
+
+A bug-fix release with the same CEF 158 as 0.9.13.0. The patched CEF tarballs are not attached
+again: use those of 0.9.13.0.
 
 ### New
 

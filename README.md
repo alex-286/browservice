@@ -33,8 +33,8 @@ A web "proxy" server that enables browsing the modern web on historical browsers
 This is a maintained fork of [ttalvitie/browservice](https://github.com/ttalvitie/browservice), which is no longer maintained (see [History](#history) below). The fork keeps Browservice working and its embedded Chromium up to date, so that it can be used safely again.
 
 - **Releases:** prebuilt binaries are on the [releases page of this fork](https://github.com/alex-286/browservice/releases).
-- **Version 0.9.13.0** (2026-12-07) is the first fork release. It moves to CEF 158 (Chromium 158.0.8127.108) and adds an About button to the control bar. See [CHANGELOG.md](CHANGELOG.md) for all changes.
-- **Same targets as before:** Linux AppImages for x86_64, aarch64 and armhf, and zip files for 64-bit and 32-bit Windows. The patched CEF tarballs needed to build Browservice yourself are published with each release, as before.
+- **Version 0.9.13.1** (2026-12-12) is a bug-fix release with the same CEF 158 (Chromium 158.0.8127.108) as 0.9.13.0, the first fork release, which also added an About button to the control bar. See [CHANGELOG.md](CHANGELOG.md) for all changes.
+- **Same targets as before:** Linux AppImages for x86_64, aarch64 and armhf, and zip files for 64-bit and 32-bit Windows. The patched CEF tarballs needed to build Browservice yourself are published with each release that changes CEF; a release that keeps the CEF links to the tarballs of the release that has them.
 - **Docker image:** `ghcr.io/alex-286/browservice` for x86_64 and ARM64, rebuilt every month with the current Ubuntu security updates (see [Docker](#docker)).
 - **Checksums:** each release has a `SHA256SUMS` file; check your download with `sha256sum -c SHA256SUMS --ignore-missing`.
 - **Identifying the fork:** `--version`, the startup log and the About page name the fork and link to this repository.
@@ -47,6 +47,8 @@ The fork keeps the version numbering, the command line options and the name of t
 On 2026-09-11 the original author, [@ttalvitie](https://github.com/ttalvitie/), declared Browservice unmaintained and encouraged forks. He also warned that his last release, v0.9.12.2 with Chromium 144, would no longer get security updates. His full notice is in the [original repository](https://github.com/ttalvitie/browservice#readme). This fork continues the project from there, and its releases replace v0.9.12.2.
 
 ## News
+
+2026-12-12: [Browservice 0.9.13.1](https://github.com/alex-286/browservice/releases/tag/v0.9.13.1) has been released. Chromium's data in incognito mode now goes to a folder per Chromium version, so that releases with different Chromium versions no longer read each other's data; the error for a taken HTTP port explains how to choose another one; and the Windows log shows short source paths. Releases now also come as a Docker image. See [CHANGELOG.md](CHANGELOG.md) for all changes.
 
 2026-12-07: [Browservice 0.9.13.0](https://github.com/alex-286/browservice/releases/tag/v0.9.13.0) has been released, the first release of this fork. It updates the embedded browser from Chromium 144 to Chromium 158 (CEF 158.0.7), fixes Backspace in text fields that are focused when a page opens, and adds an About button to the control bar. See [CHANGELOG.md](CHANGELOG.md) for all changes.
 
