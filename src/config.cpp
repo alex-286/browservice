@@ -7,7 +7,7 @@
 
 namespace browservice {
 
-const char* BrowserviceVersion = "0.9.13.0";
+const char* BrowserviceVersion = "0.9.13.1";
 
 // This build comes from a fork of Browservice (the original, https://github.com/ttalvitie/browservice,
 // is no longer maintained). Several forks distribute builds, so --version and the startup log name
