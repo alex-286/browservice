@@ -39,6 +39,11 @@ and the [original releases page](https://github.com/ttalvitie/browservice/releas
 - Log and error messages of the Windows build show the source file as `src\main.cpp`, like the
   Linux build, instead of the full path of the build directory.
 
+### Building
+
+- The Ubuntu 22.04 smoke test installs Pillow from Ubuntu's packages. On armhf, PyPI has no Pillow
+  wheel for it, and the old pip of Ubuntu 22.04 can no longer build current Pillow from source.
+
 ## 0.9.13.0 (2026-12-07)
 
 The first release of the fork. It updates the embedded browser by 14 Chromium versions.

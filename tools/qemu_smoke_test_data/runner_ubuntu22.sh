@@ -27,7 +27,9 @@ msg "Installing dependencies"
 export DEBIAN_FRONTEND=noninteractive
 echo 'Acquire::Retries "5";' > /etc/apt/apt.conf.d/80-retries
 apt-get update
-apt-get install -y python3-pip python3-numpy libjpeg-dev zlib1g-dev fuse libopenjp2-7
+# python3-pil from apt satisfies imageio's Pillow requirement. Without it pip tries to build
+# Pillow from source where PyPI has no wheel (armhf), which fails with the old pip of 22.04.
+apt-get install -y python3-pip python3-numpy python3-pil libjpeg-dev zlib1g-dev fuse libopenjp2-7
 U pip install imageio
 
 msg "Running smoke test"
