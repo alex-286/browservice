@@ -35,6 +35,8 @@ and the [original releases page](https://github.com/ttalvitie/browservice/releas
   error now names the address and explains how to choose another one with
   `--vice-opt-http-listen-addr`. It also mentions that some systems report a taken or reserved
   port as "Permission denied".
+- Log and error messages of the Windows build show the source file as `src\main.cpp`, like the
+  Linux build, instead of the full path of the build directory.
 
 ## 0.9.13.0 (2026-12-07)
 

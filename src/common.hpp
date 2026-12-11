@@ -169,10 +169,26 @@ mt19937 createRNG();
 #define WARNING_LOG LogWriter("WARNING", __FILE__, __LINE__)
 #define ERROR_LOG LogWriter("ERROR", __FILE__, __LINE__)
 
+// The source file for log and panic messages, from the last "src" directory on: MSVC expands
+// __FILE__ to the absolute path (for example C:\build\src\src\main.cpp), while the Linux
+// build already gives the relative path src/main.cpp.
+inline const char* shortSourcePath(const char* file) {
+    const char* ret = file;
+    for(const char* p = file; *p != '\0'; ++p) {
+        if(
+            (p[0] == '/' || p[0] == '\\') && p[1] == 's' && p[2] == 'r' && p[3] == 'c' &&
+            (p[4] == '/' || p[4] == '\\')
+        ) {
+            ret = p + 1;
+        }
+    }
+    return ret;
+}
+
 class LogWriter {
 public:
     LogWriter(const char* severity, const char* file, int line)
-        : LogWriter(severity, string(file) + ":" + toString(line))
+        : LogWriter(severity, string(shortSourcePath(file)) + ":" + toString(line))
     {}
     LogWriter(const char* severity, string location)
         : severity_(severity),
@@ -207,7 +223,7 @@ private:
 class Panicker {
 public:
     Panicker(const char* file, int line)
-        : Panicker(string(file) + ":" + toString(line))
+        : Panicker(string(shortSourcePath(file)) + ":" + toString(line))
     {}
     Panicker(string location)
         : location_(move(location))
