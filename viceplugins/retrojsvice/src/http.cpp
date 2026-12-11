@@ -622,7 +622,16 @@ HTTPServer::HTTPServer(CKey,
     try {
         impl_ = Impl::create(eventHandler, listenAddr, maxThreads);
     } catch(const Poco::Exception& e) {
-        PANIC("Starting Poco HTTP server failed with exception: ", e.displayText());
+        // Usually the address is taken by another program or not allowed. Some systems report a
+        // taken or reserved port as "Permission denied" instead of "address in use" (Windows
+        // does so, for example, for a port held by a netsh portproxy rule).
+        PANIC(
+            "Could not start the HTTP server on ", listenAddr, ": ", e.displayText(), ". "
+            "The address may already be in use by another program, or it is not allowed (some "
+            "systems report a taken or reserved port as 'Permission denied'). Choose another "
+            "address with --vice-opt-http-listen-addr, for example "
+            "--vice-opt-http-listen-addr=127.0.0.1:8081"
+        );
     }
 
     INFO_LOG("HTTP server started successfully");

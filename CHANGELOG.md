@@ -31,6 +31,10 @@ and the [original releases page](https://github.com/ttalvitie/browservice/releas
   longer read each other's data: after 0.9.13.0 had run, 0.9.12.2 crashed about half a second
   after startup. To run 0.9.12.2 again after 0.9.13.0, delete the `cef` folder once. Docker setups
   that keep the `cef` folder in a tmpfs need no change.
+- If the HTTP server cannot start, for example because another program already uses the port, the
+  error now names the address and explains how to choose another one with
+  `--vice-opt-http-listen-addr`. It also mentions that some systems report a taken or reserved
+  port as "Permission denied".
 
 ## 0.9.13.0 (2026-12-07)
 
