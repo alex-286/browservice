@@ -39,10 +39,11 @@ Tags:
 The images are built by the GitHub workflow
 [.github/workflows/docker.yml](../../.github/workflows/docker.yml): when a release is published,
 and once a month again for the latest release, so that its Ubuntu packages get their security
-updates. Each image is built from the source code and the patched CEF tarball of its release, with
-the current Docker files (this directory), so that packaging and hardening fixes also reach the
-images of earlier releases. It must pass a smoke test (it opens a browser window) before it is
-published. To update a running container:
+updates. Each image is built from the source code of its release and the patched CEF tarball the
+release uses (from an earlier release if it kept that release's CEF, as named in
+`tools/wsl/config.sh`), with the current Docker files (this directory), so that packaging and
+hardening fixes also reach the images of earlier releases. It must pass a smoke test (it opens a
+browser window) before it is published. To update a running container:
 
 ```bash
 docker compose pull && docker compose up -d

@@ -6,13 +6,15 @@
 #   Ubuntu security updates. The release itself (Browservice and CEF) stays the same.
 # - "Run workflow" builds a given release tag, or the latest release if no tag is given.
 #
-# Each image is built from the source code and the patched CEF tarball of the release (the tarball
-# checked against the release's SHA256SUMS), but with the Docker files (tools/docker: Dockerfile,
-# entrypoint) of the commit the workflow runs from, so that packaging and hardening fixes reach the
+# Each image is built from the source code of the release and the patched CEF tarball it uses:
+# the one PREBUILT_CEF_URL in the release's tools/wsl/config.sh points to. That is the release
+# itself, or an earlier release if the release kept its CEF; the tarball is checked against the
+# SHA256SUMS of the release it comes from. The Docker files (tools/docker: Dockerfile, entrypoint)
+# come from the commit the workflow runs from, so that packaging and hardening fixes reach the
 # next manual or monthly build without a new release. Each image must pass a smoke test before it
-# is pushed. Tags: the version (for
-# example 0.9.13.0), the version with the build date (0.9.13.0-20270107; a second build on the
-# same day gets 0.9.13.0-20270107.2), and "latest" if the release is the latest release.
+# is pushed. Tags: the version (for example 0.9.13.0), the version with the build date
+# (0.9.13.0-20270107; a second build on the same day gets 0.9.13.0-20270107.2), and "latest" if
+# the release is the latest release.
 
 name: Docker image
 
@@ -124,20 +126,29 @@ jobs:
           rm -rf workflow-ref
           git status --short tools/docker
 
-      - name: Download the patched CEF from the release
+      - name: Download the patched CEF of the release
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
+          # A release that keeps the CEF of an earlier release does not attach the tarballs again:
+          # tools/wsl/config.sh names the release that has them (for example .../download/v0.9.13.0/).
+          url=$(sed -n 's/^PREBUILT_CEF_URL="\(.*\)"$/\1/p' tools/wsl/config.sh)
+          cef_tag=$(sed -n 's#^https://github\.com/[^/]*/[^/]*/releases/download/\([^/]*\)/.*#\1#p' <<< "$url")
+          if ! [[ $cef_tag =~ ^v[0-9]+(\.[0-9]+)+$ ]]; then
+            echo "::error::No release tag in PREBUILT_CEF_URL of tools/wsl/config.sh: $url"
+            exit 1
+          fi
+          echo "Patched CEF from release $cef_tag"
           mkdir -p "$RUNNER_TEMP/cef"
           cd "$RUNNER_TEMP/cef"
           # A release created in the web interface may get its files a little after publishing.
           for i in $(seq 1 30); do
-            if gh release download "$TAG" -R "$GITHUB_REPOSITORY" -p "$CEF" -p SHA256SUMS --clobber; then
+            if gh release download "$cef_tag" -R "$GITHUB_REPOSITORY" -p "$CEF" -p SHA256SUMS --clobber; then
               break
             fi
             if [ "$i" = 30 ]; then
-              echo "::error::$CEF or SHA256SUMS is missing in release $TAG"
+              echo "::error::$CEF or SHA256SUMS is missing in release $cef_tag"
               exit 1
             fi
             echo "Waiting for the release files ($i/30)"

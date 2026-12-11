@@ -9,9 +9,10 @@ and the [original releases page](https://github.com/ttalvitie/browservice/releas
 ### New
 
 - A Docker image of each release, `ghcr.io/alex-286/browservice`, for `linux/amd64` and
-  `linux/arm64`. A GitHub workflow builds it from the release's patched CEF when a release is
-  published, tests that it opens a browser window, and builds the latest release again every month
-  so that its Ubuntu packages get their security updates. The image of 0.9.13.0 is published too.
+  `linux/arm64`. A GitHub workflow builds it from the patched CEF the release uses when a release
+  is published (a release that keeps the CEF of an earlier release takes the tarball from there),
+  tests that it opens a browser window, and builds the latest release again every month so that
+  its Ubuntu packages get their security updates. The image of 0.9.13.0 is published too.
   See [tools/docker/README.md](tools/docker/README.md).
 
 ### Security
