@@ -336,7 +336,8 @@ int main(int argc, char* argv[]) {
 
         if(globals->config->dataDir.empty()) {
             // Incognito mode.
-            PathStr rootCachePath = globals->dotDirPath + PathSep + PATHSTR("cef");
+            const PathStr& rootCachePath = globals->incognitoCachePath;
+            INFO_LOG("Chromium data directory (incognito mode): ", rootCachePath);
 #ifdef _WIN32
             CefString(&settings.root_cache_path).FromWString(rootCachePath);
             CefString(&settings.cache_path).FromWString(rootCachePath);

@@ -23,6 +23,15 @@ and the [original releases page](https://github.com/ttalvitie/browservice/releas
   published only on `127.0.0.1` by default. A new security section explains the risks of running
   Browservice in a container and how to limit them.
 
+### Fixes
+
+- In incognito mode (without `--data-dir`), Chromium's data now goes to a folder per Chromium
+  version, for example `~/.browservice/cef/chromium158` (`%APPDATA%\Browservice\cef\chromium158`
+  on Windows), instead of the `cef` folder itself. Releases with different Chromium versions no
+  longer read each other's data: after 0.9.13.0 had run, 0.9.12.2 crashed about half a second
+  after startup. To run 0.9.12.2 again after 0.9.13.0, delete the `cef` folder once. Docker setups
+  that keep the `cef` folder in a tmpfs need no change.
+
 ## 0.9.13.0 (2026-12-07)
 
 The first release of the fork. It updates the embedded browser by 14 Chromium versions.

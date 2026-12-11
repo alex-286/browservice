@@ -2,6 +2,8 @@
 
 #include "text.hpp"
 
+#include "include/cef_version.h"
+
 #ifdef _WIN32
 #include <fileapi.h>
 #include <shlobj.h>
@@ -102,12 +104,22 @@ bool ensureDirExists(string path) {
 Globals::Globals(CKey, shared_ptr<Config> config)
     : config(config),
       dotDirPath(getDotDirPath()),
+      incognitoCachePath(
+          dotDirPath + PathSep + PATHSTR("cef") + PathSep + PATHSTR("chromium") +
+          toPathStr(CHROME_VERSION_MAJOR)
+      ),
       textRenderContext(TextRenderContext::create())
 {
     REQUIRE(config);
 
     if(!ensureDirExists(dotDirPath)) {
         PANIC("Directory '", dotDirPath, "' does not exist and creating it failed");
+    }
+    if(config->dataDir.empty()) {
+        PathStr cefDirPath = dotDirPath + PathSep + PATHSTR("cef");
+        if(!ensureDirExists(cefDirPath) || !ensureDirExists(incognitoCachePath)) {
+            PANIC("Directory '", incognitoCachePath, "' does not exist and creating it failed");
+        }
     }
     if(!config->dataDir.empty() && !ensureDirExists(config->dataDir)) {
         PANIC("Data directory '", config->dataDir, "' does not exist and creating it failed");
