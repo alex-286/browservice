@@ -20,8 +20,8 @@ and the [original releases page](https://github.com/ttalvitie/browservice/releas
 - Characters outside the Basic Multilingual Plane, for example emoji, arrive in web pages
   correctly when typed; they were cut to 16 bits and became a different character.
 - Opening a window that Browservice has already closed, for example after the computer was asleep
-  or when the browser restores an old tab, now shows a short page that explains this and links to
-  a new window, instead of "ERROR: Invalid window handle". Browservice closes a window when the
+  or when the browser restores an old tab, now shows a short page that explains this and opens a
+  new window in a new browser window, instead of "ERROR: Invalid window handle". Browservice closes a window when the
   browser has not been in contact with it for 30 seconds. A page that is still open shows this
   page too when it comes back, for example from a background tab that the browser paused (seen
   with Opera on Windows 98), instead of a blank or frozen view.
