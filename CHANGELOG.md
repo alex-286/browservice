@@ -29,6 +29,14 @@ and the [original releases page](https://github.com/ttalvitie/browservice/releas
   browser has not been in contact with it for 30 seconds. A page that is still open shows this
   page too when it comes back, for example from a background tab that the browser paused (seen
   with Opera on Windows 98), instead of a blank or frozen view.
+- Opera's Back and Forward buttons work in Browservice windows (Opera 9.5 to 12, seen with Opera
+  10.63 on Windows 98): Opera showed its pages again from memory without asking the server, so
+  the window could stay blank, Back left Browservice for the page before it, and a Browservice
+  page that Forward brought back no longer reacted to clicks. Browservice's pages now switch Opera
+  to its compatible history mode and load themselves again from the server when Opera shows them
+  from memory. Opera 10 also drops Browservice's helper pages for Back and Forward from its
+  history, so in Opera the Browservice page now keeps its own history entries (marked #r, #m and
+  #n in its address) and tells the server when Back or Forward moves it.
 - The Odyssey Web Browser on AmigaOS gets the same fix as Classilla: its window no longer keeps
   switching its scroll bars on and off, which resized the view again and again
   ([upstream #158](https://github.com/ttalvitie/browservice/issues/158), based on

@@ -2,7 +2,22 @@
 <head>
 <title>%-programName-%</title>
 <script type="text/javascript">
+// Opera (Presto) keeps pages in memory and shows them again on Back and Forward without asking
+// the server. In "compatible" mode it at least runs their scripts again; a page that runs for the
+// second time (its address is marked with #r) loads itself again from the server, as other browsers
+// do, so that Browservice sees every step through the history. Opera before 9.5 has no such mode.
+var operaReload = false;
+if(window.opera && window.history.navigationMode) {
+    window.history.navigationMode = "compatible";
+    if(window.location.hash == "#r") {
+        operaReload = true;
+        window.location.replace(window.location.href.split("#")[0]);
+    } else {
+        window.location.replace("#r");
+    }
+}
 window.onload = function() {
+    if(operaReload) return;
     setTimeout("window.location.href = \"%-pathPrefix-%/next/\"", 0);
 };
 </script>

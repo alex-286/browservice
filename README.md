@@ -146,7 +146,7 @@ The following historical OS-browser-combinations have been confirmed to work as 
 | Windows 95                   | Internet Explorer 4.01 SP2 | 2, 3, 4        |
 | Windows 95                   | Internet Explorer 5.5 SP2  |                |
 | Windows 95                   | Firefox 1.5.0.12           |                |
-| Windows 95                   | Opera 10.63                | 2, 5           |
+| Windows 95                   | Opera 10.63                | 2              |
 | Windows 98 Second Edition    | Internet Explorer 5        | 8              |
 | Windows 98 Second Edition    | Internet Explorer 6 SP1    |                |
 | Windows 98 Second Edition    | Firefox 2.0.0.20           |                |
@@ -172,7 +172,7 @@ The following historical OS-browser-combinations have been confirmed to work as 
 2. The mouse cursor flickers between the true cursor and an hourglass.
 3. Right click works, but it also opens a context menu in the client browser.
 4. The browser has the following bug that affects Browservice: In some cases where the browser window loses focus (such as when pressing the Ctrl+F key), the keyboard handler may move into an invalid state where some keys are unavailable or the Ctrl key is stuck down. To rectify this, the user has to manually press and release Ctrl.
-5. The client browser back/forward buttons do not work (you can still use Backspace and Shift+Backspace).
+5. No longer used: the back and forward buttons of the client browser now also work in Opera 10.
 6. Typing special characters using the AltGr key does not work in the browser area (you can still paste them from the clipboard).
 7. The names of downloaded files are garbled.
 8. The names of uploaded files are garbled.
@@ -302,7 +302,7 @@ Some notes that might be useful:
 - The most common browser hotkeys (Backspace, Shift+Backspace, Ctrl+F, Ctrl+L, Ctrl+A, Ctrl+R, F5, PgUp/PgDown, Home/End) work with Browservice. However, some client browsers capture these keys instead of sending them to Browservice. For some Ctrl-based shortcuts, you can get around this by adding Shift into the combination, for example using Ctrl+Shift+F instead of Ctrl+F.
 
 - You can navigate directly to given URL using the client browser address bar in two ways: 
-     - To open a new Browservice window to given URL, navigate the client browser to `http://BROWSERVICE/goto/URL`. For example, `http://192.168.56.1:8080/goto/google.com` opens a new Browservice window with `google.com` as start page.
+     - To open a new Browservice window to given URL, navigate the client browser to `http://BROWSERVICE/goto/URL`. For example, `http://192.168.56.1:8080/goto/google.com` opens a new Browservice window with `google.com` as start page. Type the `http://` at the start too: some old browsers, such as Opera 10, show an error for an address like `192.168.56.1:8080/goto/https://google.com` without it.
      - To navigate an existing Browservice window to given URL, append `goto/URL` to the address. For example, if the URL of the window shown by the client browser is `http://192.168.56.1:8080/1/qu7cHJCHqtYeHjasBedM3b42tlS4nEOM/`, then by changing it to `http://192.168.56.1:8080/1/qu7cHJCHqtYeHjasBedM3b42tlS4nEOM/goto/https://github.com/ttalvitie/browservice` you can navigate that Browservice window to `https://github.com/ttalvitie/browservice`.
 
 - If you have many browser windows open at the same time, your may experience lag due to the per-server keep-alive connection limit of the client browser, as Browservice uses long polling HTTP requests. If you use Internet Explorer version up to 6 on Windows, the limit can be set by creating/setting the `MaxConnectionsPerServer` DWORD value in registry key `HKEY_CURRENT_USER\SOFTWARE\Microsoft\Windows\CurrentVersion\Internet Settings`. As a rule of thumb, the value should be at least the number of browser windows multiplied by two.
