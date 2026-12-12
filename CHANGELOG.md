@@ -4,6 +4,16 @@ Changes in the [alex-286 fork](https://github.com/alex-286/browservice) of Brows
 releases of the original project up to 0.9.12.2, see the News section of the [README](README.md)
 and the [original releases page](https://github.com/ttalvitie/browservice/releases).
 
+## Unreleased
+
+### Fixes
+
+- The Odyssey Web Browser on AmigaOS gets the same fix as Classilla: its window no longer keeps
+  switching its scroll bars on and off, which resized the view again and again
+  ([upstream #158](https://github.com/ttalvitie/browservice/issues/158), based on
+  [upstream pull request #164](https://github.com/ttalvitie/browservice/pull/164), which compared
+  the user agent in mixed case and so never matched).
+
 ## 0.9.13.1 (2026-12-12)
 
 A bug-fix release with the same CEF 158 as 0.9.13.0. The patched CEF tarballs are not attached
