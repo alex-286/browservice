@@ -166,6 +166,7 @@ The following historical OS-browser-combinations have been confirmed to work as 
 | Windows XP SP3               | Chrome 1.0.154             |                |
 | Windows XP SP3               | Chrome 49.0.2623           |                |
 | Debian GNU/Linux 3.1 "Sarge" | Firefox 1.0.4              |                |
+| PlayStation 3, firmware 4.93 | PS3 browser                | 10             |
 
 1. PNG is not supported.
 2. The mouse cursor flickers between the true cursor and an hourglass.
@@ -176,6 +177,7 @@ The following historical OS-browser-combinations have been confirmed to work as 
 7. The names of downloaded files are garbled.
 8. The names of uploaded files are garbled.
 9. Performance is typically poor.
+10. The browser does not send key presses to the page. Instead, a bar below the view has a text field, which the browser fills with its on-screen keyboard, and buttons that go to the address in the field, type its text into the page, and press Enter and Backspace.
 
 The client support has been tested using the procedure documented in the `test` directory. It would be interesting to hear about your experiences on different platforms. Browservice is expected to work on Internet Explorer or Firefox on old m68k and PowerPC Macs, but due to lack of access, these have not been tested.
 

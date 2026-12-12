@@ -8,6 +8,17 @@ and the [original releases page](https://github.com/ttalvitie/browservice/releas
 
 ### Fixes
 
+- The PS3 browser can enter addresses and text: it does not send key presses to the page, so it
+  could not type into the address field or into text fields of web pages. It now gets a bar below
+  the view with a text field, which the PS3 fills with its on-screen keyboard, "Go to address" and
+  "Type text" buttons that use the text in the field, and "Enter" and "Backspace" buttons
+  ([upstream #105](https://github.com/ttalvitie/browservice/issues/105),
+  [upstream #151](https://github.com/ttalvitie/browservice/issues/151),
+  [upstream #166](https://github.com/ttalvitie/browservice/issues/166)).
+  After "Go to address", the button reads "Opening address..." until the page changes. (The bar
+  does not use prompt() dialogs: on the PS3, prompt() always returns an empty string.)
+- Characters outside the Basic Multilingual Plane, for example emoji, arrive in web pages
+  correctly when typed; they were cut to 16 bits and became a different character.
 - Opening a window that Browservice has already closed, for example after the computer was asleep
   or when the browser restores an old tab, now shows a short page that explains this and links to
   a new window, instead of "ERROR: Invalid window handle". Browservice closes a window when the
