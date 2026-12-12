@@ -22,7 +22,9 @@ and the [original releases page](https://github.com/ttalvitie/browservice/releas
 - Opening a window that Browservice has already closed, for example after the computer was asleep
   or when the browser restores an old tab, now shows a short page that explains this and links to
   a new window, instead of "ERROR: Invalid window handle". Browservice closes a window when the
-  browser has not been in contact with it for 30 seconds.
+  browser has not been in contact with it for 30 seconds. A page that is still open shows this
+  page too when it comes back, for example from a background tab that the browser paused (seen
+  with Opera on Windows 98), instead of a blank or frozen view.
 - The Odyssey Web Browser on AmigaOS gets the same fix as Classilla: its window no longer keeps
   switching its scroll bars on and off, which resized the view again and again
   ([upstream #158](https://github.com/ttalvitie/browservice/issues/158), based on

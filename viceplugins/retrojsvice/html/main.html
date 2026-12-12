@@ -54,6 +54,15 @@ input {
 // Configuration constants
 var imgLoadRetryInterval = 3000;
 var imgLoadMaxRetries = 10;
+// The server closes a window after 30 s without image requests, for example while the browser
+// paused the page in a background tab or the computer was asleep. If image requests start to
+// fail more than imgErrorGapMs after the last image that loaded, the window may be gone: after
+// imgErrorReloadCount failures the page loads its main page again, and the server answers with
+// a page that explains that the window was closed (or the window simply continues). Failures
+// right after a loaded image (a network problem, or the window was opened in another tab) keep
+// the old behavior, so that two tabs do not take the window from each other.
+var imgErrorReloadCount = 2;
+var imgErrorGapMs = 25000;
 var minIframeLoadInterval = 2000;
 var eventDelay = 10;
 
@@ -312,9 +321,28 @@ function postImgLoadHandler(imgLoadIdx) {
     updateCursor(imgLoadIdx & 1);
 }
 
+var imgErrorCount = 0;
+var imgErrorsAfterGap = false;
+var lastImgLoadTime = new Date().getTime();
+
+function imgErrorHandler(imgElemIdx) {
+    if(shutdown || (currentImgLoadIdx & 1) != imgElemIdx) return;
+
+    if(imgErrorCount == 0) {
+        imgErrorsAfterGap = new Date().getTime() - lastImgLoadTime > imgErrorGapMs;
+    }
+    ++imgErrorCount;
+    if(imgErrorsAfterGap && imgErrorCount >= imgErrorReloadCount) {
+        shutdown = true;
+        window.location.href = "%-pathPrefix-%/";
+    }
+}
+
 function imgLoadHandler(imgElemIdx) {
     if(shutdown || (currentImgLoadIdx & 1) != imgElemIdx) return;
 
+    imgErrorCount = 0;
+    lastImgLoadTime = new Date().getTime();
     allowNewEventNotify = false;
 
     ++currentImgReloadIdx;
@@ -422,6 +450,8 @@ function sanitizeModifiers(event, func) {
 function registerEventHandlers() {
     imgElems[0].onload = function() { imgLoadHandler(0); };
     imgElems[1].onload = function() { imgLoadHandler(1); };
+    imgElems[0].onerror = function() { imgErrorHandler(0); };
+    imgElems[1].onerror = function() { imgErrorHandler(1); };
 
     window.onresize = newEventNotify;
 
