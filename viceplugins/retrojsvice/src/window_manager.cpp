@@ -1,8 +1,27 @@
 #include "window_manager.hpp"
 
+#include "html.hpp"
 #include "http.hpp"
 
 namespace retrojsvice {
+
+namespace {
+
+// Whether the part of a window path after the window handle ("<CSRF token>/<rest>") is a page
+// that the user's browser loads as a whole (the main page, back/forward navigation or an address
+// typed into the control bar), not a request made by the page itself (images, events, iframes).
+bool isWindowPagePath(const string& pathAfterHandle) {
+    vector<string> split = splitStr(pathAfterHandle, '/', 1);
+    if(split.size() != 2 || split[0].empty()) {
+        return false;
+    }
+    const string& rest = split[1];
+    return
+        rest.empty() || rest == "prev/" || rest == "next/" ||
+        rest.substr(0, 5) == "goto/";
+}
+
+}
 
 WindowManager::WindowManager(CKey,
     shared_ptr<WindowManagerEventHandler> eventHandler,
@@ -79,6 +98,11 @@ void WindowManager::handleHTTPRequest(MCE, shared_ptr<HTTPRequest> request) {
             if(it != windows_.end()) {
                 shared_ptr<Window> window = it->second;
                 window->handleHTTPRequest(mce, request);
+            } else if(method == "GET" && isWindowPagePath(pathSplit[2])) {
+                // The user opened a page of a window that no longer exists, for example after
+                // the inactivity timeout: explain it and offer a new window. Status 200, because
+                // Internet Explorer replaces short error pages with its own message.
+                request->sendHTMLResponse(200, writeClosedWindowHTML, {programName_});
             } else {
                 request->sendTextResponse(400, "ERROR: Invalid window handle\n");
             }

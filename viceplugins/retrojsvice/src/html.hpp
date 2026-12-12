@@ -11,6 +11,11 @@ struct NewWindowHTMLData {
 };
 void writeNewWindowHTML(ostream& out, const NewWindowHTMLData& data);
 
+struct ClosedWindowHTMLData {
+    const string& programName;
+};
+void writeClosedWindowHTML(ostream& out, const ClosedWindowHTMLData& data);
+
 struct PreMainHTMLData {
     const string& programName;
     const string& pathPrefix;
