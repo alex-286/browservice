@@ -17,6 +17,10 @@ and the [original releases page](https://github.com/ttalvitie/browservice/releas
   [upstream #166](https://github.com/ttalvitie/browservice/issues/166)).
   After "Go to address", the button reads "Opening address..." until the page changes. (The bar
   does not use prompt() dialogs: on the PS3, prompt() always returns an empty string.)
+- Phones and tablets (Android, iPhone, iPad and others) get the same bar, a little larger for
+  fingers: they open their on-screen keyboard only for a visible text field, so tapping the
+  address field or a text field in the view never brought it up
+  ([upstream #157](https://github.com/ttalvitie/browservice/issues/157)).
 - Characters outside the Basic Multilingual Plane, for example emoji, arrive in web pages
   correctly when typed; they were cut to 16 bits and became a different character.
 - Opening a window that Browservice has already closed, for example after the computer was asleep
