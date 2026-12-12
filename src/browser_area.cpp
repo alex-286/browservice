@@ -414,6 +414,22 @@ void BrowserArea::widgetKeyDownEvent_(int key) {
             if(xKey) frame->Cut();
             if(cKey) frame->Copy();
             if(vKey) frame->Paste();
+        } else if(key > 0xFFFF) {
+            // CefKeyEvent::character holds one UTF-16 code unit, so a character outside the
+            // Basic Multilingual Plane (for example an emoji) is sent as its surrogate pair
+            CefKeyEvent event = createKeyEvent(key, eventModifiers_);
+            event.type = KEYEVENT_CHAR;
+            int offset = key - 0x10000;
+            char16_t units[2] = {
+                (char16_t)(0xD800 + (offset >> 10)),
+                (char16_t)(0xDC00 + (offset & 0x3FF))
+            };
+            for(char16_t unit : units) {
+                event.character = unit;
+                event.unmodified_character = unit;
+                event.windows_key_code = unit;
+                browser_->GetHost()->SendKeyEvent(event);
+            }
         } else {
             CefKeyEvent event = createKeyEvent(key, eventModifiers_);
             event.type = KEYEVENT_RAWKEYDOWN;
@@ -439,7 +455,8 @@ void BrowserArea::widgetKeyUpEvent_(int key) {
     REQUIRE_UI_THREAD();
     REQUIRE(isValidKey(key));
 
-    if(browser_) {
+    // Characters outside the BMP were sent as character events only (see widgetKeyDownEvent_)
+    if(browser_ && key <= 0xFFFF) {
         CefKeyEvent event = createKeyEvent(key, eventModifiers_);
         event.type = KEYEVENT_KEYUP;
         browser_->GetHost()->SendKeyEvent(event);
