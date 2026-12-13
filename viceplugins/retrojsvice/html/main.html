@@ -213,10 +213,25 @@ function cancelIframeLoad() {
 }
 
 // Image loading loop
+//
+// Two image elements take turns: the next image loads in the one behind (loadElemIdx) and comes
+// to the front once it has loaded. Each request tells the server which request's image the page
+// shows (shownImgReqIdx); if that is still the most recent image, the server answers with a tiny
+// "unchanged" image of at most 3x5 pixels (with the same signals in its size), which stays behind
+// and the next image loads in the same element again. Until an image of real size has been seen
+// in onload, the page reports 0 and gets full images only (the old behavior).
 var imgElems = new Array();
 var imgElemClass = new Array();
 imgElemClass[0] = null;
 imgElemClass[1] = null;
+var frontElemIdx = 0;
+var loadElemIdx = 1;
+var postImgLoadElemIdx = 1;
+var postImgLoadWidth = 0;
+var postImgLoadHeight = 0;
+var loadImgReqIdx = 0;
+var shownImgReqIdx = 0;
+var imgSizeKnownInOnload = false;
 
 var currentImgLoadIdx = 0;
 var imgReqIdx = 0;
@@ -289,10 +304,12 @@ function sendImgReq(imgLoadIdx) {
     var immediate = ((firstImgReqSent || imgReqIdx == 0) ? 1 : 0);
     firstImgReqSent = true;
 
+    loadImgReqIdx = ++imgReqIdx;
     var imgPath =
         "%-pathPrefix-%/image/" +
         "%-mainIdx-%/" +
-        (++imgReqIdx) + "/" +
+        loadImgReqIdx + "/" +
+        (imgSizeKnownInOnload ? shownImgReqIdx : 0) + "/" +
         immediate + "/" +
         width + "/" +
         height + "/" +
@@ -300,7 +317,7 @@ function sendImgReq(imgLoadIdx) {
     for(var i = 0; i < eventQueue.length; ++i) {
         imgPath += eventQueue[i] + "/";
     }
-    imgElems[imgLoadIdx & 1].src = imgPath;
+    imgElems[loadElemIdx].src = imgPath;
 
     scheduleImgReload(imgLoadIdx, imgLoadRetryInterval);
 }
@@ -330,10 +347,12 @@ function startImgLoad() {
     sendImgReq(imgLoadIdx);
 }
 
-function updateCursor(imgElemIdx) {
+// Sets the cursor given by the height of the loaded image on the front image element.
+function updateCursor(imgHeight) {
     if(shutdown) return;
 
-    var cursor = imgElems[imgElemIdx].height % 3;
+    var imgElemIdx = frontElemIdx;
+    var cursor = imgHeight % 3;
     if(cursor == 0) {
         var newClassName = "handCursor";
     } else if(cursor == 1) {
@@ -353,15 +372,24 @@ function postImgLoadHandler(imgLoadIdx) {
 
     postImgLoadHandlerSchedIdx = null;
 
+    // An image in front is read again; an unchanged image stayed behind and its element may
+    // already be loading the next image, so its size from onload is used.
+    var imgWidth = postImgLoadWidth;
+    var imgHeight = postImgLoadHeight;
+    if(postImgLoadElemIdx == frontElemIdx) {
+        imgWidth = imgElems[frontElemIdx].width;
+        imgHeight = imgElems[frontElemIdx].height;
+    }
+
     if(imgLoadIdx >= 3) {
-        if(imgElems[imgLoadIdx & 1].width % 2 == 0) {
+        if(imgWidth % 2 == 0) {
             loadIframe();
         } else {
             cancelIframeLoad();
         }
     }
 
-    updateCursor(imgLoadIdx & 1);
+    updateCursor(imgHeight);
 }
 
 var imgErrorCount = 0;
@@ -369,7 +397,7 @@ var imgErrorsAfterGap = false;
 var lastImgLoadTime = new Date().getTime();
 
 function imgErrorHandler(imgElemIdx) {
-    if(shutdown || (currentImgLoadIdx & 1) != imgElemIdx) return;
+    if(shutdown || loadElemIdx != imgElemIdx) return;
 
     if(imgErrorCount == 0) {
         imgErrorsAfterGap = new Date().getTime() - lastImgLoadTime > imgErrorGapMs;
@@ -382,7 +410,7 @@ function imgErrorHandler(imgElemIdx) {
 }
 
 function imgLoadHandler(imgElemIdx) {
-    if(shutdown || (currentImgLoadIdx & 1) != imgElemIdx) return;
+    if(shutdown || loadElemIdx != imgElemIdx) return;
 
     imgErrorCount = 0;
     lastImgLoadTime = new Date().getTime();
@@ -405,12 +433,30 @@ function imgLoadHandler(imgElemIdx) {
         postImgLoadHandler(postImgLoadHandlerSchedIdx);
     }
 
-    updateCursor(currentImgLoadIdx & 1);
+    var imgWidth = imgElems[imgElemIdx].width;
+    var imgHeight = imgElems[imgElemIdx].height;
+    var unchanged =
+        imgSizeKnownInOnload &&
+        imgWidth >= 1 && imgWidth <= 3 &&
+        imgHeight >= 1 && imgHeight <= 5;
+    if(imgWidth > 3 && imgHeight > 5) {
+        imgSizeKnownInOnload = true;
+    }
+    shownImgReqIdx = loadImgReqIdx;
 
-    imgElems[currentImgLoadIdx & 1].style.zIndex = 3;
-    imgElems[(currentImgLoadIdx & 1) ^ 1].style.zIndex = 2;
+    if(!unchanged) {
+        frontElemIdx = imgElemIdx;
+        loadElemIdx = imgElemIdx ^ 1;
+        imgElems[frontElemIdx].style.zIndex = 3;
+        imgElems[loadElemIdx].style.zIndex = 2;
+    }
+
+    updateCursor(imgHeight);
 
     postImgLoadHandlerSchedIdx = currentImgLoadIdx;
+    postImgLoadElemIdx = imgElemIdx;
+    postImgLoadWidth = imgWidth;
+    postImgLoadHeight = imgHeight;
     setTimeout("postImgLoadHandler(" + currentImgLoadIdx + ")", 0);
 
     startImgLoad();

@@ -133,6 +133,7 @@ private:
         shared_ptr<HTTPRequest> request,
         uint64_t mainIdx,
         uint64_t imgIdx,
+        uint64_t shownImgIdx,
         int immediate,
         int width,
         int height,

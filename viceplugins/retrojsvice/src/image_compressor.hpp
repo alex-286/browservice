@@ -69,19 +69,39 @@ public:
 
     void updateNotify(MCE);
 
-    // Send the most recent compressed image immediately. If logRequest is
-    // given and the frame log is enabled, the response is logged.
+    // Send the most recent compressed image immediately. imgIdx is the index
+    // of the request and shownImgIdx the index of the request whose image the
+    // client shows (0 if none). If the client already shows the most recent
+    // image, a tiny "unchanged" image (at most UnchangedMaxWidth x
+    // UnchangedMaxHeight pixels, carrying the same signals in its size) is sent
+    // in its place; the client keeps showing its image. Every
+    // FullImageInterval, the full image is sent anyway. If logRequest is given
+    // and the frame log is enabled, the response is logged.
     void sendCompressedImageNow(MCE,
         shared_ptr<HTTPRequest> httpRequest,
+        uint64_t imgIdx,
+        uint64_t shownImgIdx,
         optional<FrameLogRequest> logRequest
     );
 
-    // Send the image once a new compressed image is available or the timeout
-    // sendTimeout (given in constructor) is reached.
+    // Like sendCompressedImageNow, but if the client already shows the most
+    // recent image, wait until a new compressed image is available or the
+    // timeout sendTimeout (given in constructor) is reached.
     void sendCompressedImageWait(MCE,
         shared_ptr<HTTPRequest> httpRequest,
+        uint64_t imgIdx,
+        uint64_t shownImgIdx,
         optional<FrameLogRequest> logRequest
     );
+
+    // Forget which image was sent for which request index; must be called
+    // when the client starts counting the request indices from 1 again.
+    void resetSentImages();
+
+    static constexpr size_t UnchangedMaxWidth = 3;
+    static constexpr size_t UnchangedMaxHeight = 5;
+    static constexpr steady_clock::duration FullImageInterval =
+        std::chrono::seconds(30);
 
     // Make sure that the compressor will never call onImageCompressorFetchImage
     // again (effectively stopping the compressor from starting to compress new
@@ -113,6 +133,9 @@ private:
 
     tuple<vector<uint8_t>, size_t, size_t> fetchImage_(MCE);
 
+    bool clientShowsCurrentImage_(uint64_t shownImgIdx);
+    CompressedImage unchangedImage_(const CompressedImage& current);
+
     void pump_(MCE);
     void compressTaskDone_(MCE, CompressedImage compressedImage);
 
@@ -136,6 +159,13 @@ private:
 
     shared_ptr<DelayedTaskTag> waitTag_;
     CompressedImage compressedImage_;
+
+    // (request index, frame index) of the most recent responses, oldest
+    // first.
+    vector<pair<uint64_t, uint64_t>> sentImages_;
+    steady_clock::time_point lastFullImageTime_;
+    // Unchanged images by [width % 2][height % 3] of the image they stand for.
+    optional<CompressedImage> unchangedImages_[2][3];
 
     bool fetchingStopped_;
     bool imageUpdated_;

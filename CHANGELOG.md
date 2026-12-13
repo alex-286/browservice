@@ -15,6 +15,16 @@ and the [original releases page](https://github.com/ttalvitie/browservice/releas
   took, and the times the response was handed over and fully written. The gap until the next
   request shows how long the client needs to load and show an image. Off by default.
 
+### Faster
+
+- Browservice no longer sends the same picture again when nothing changed. Before, a page that
+  stood still still cost a full screen image every 2 seconds (60 to 100 kB/s on an 800x600
+  view), and each key press or mouse click sent the old picture once more before the new one.
+  The page now tells the server which image it shows, and if that is still the newest one, the
+  server answers with a tiny "unchanged" image of a few pixels that the page keeps hidden. To be
+  safe, a full image is still sent every 30 seconds. Browsers that do not report image sizes
+  when an image has loaded keep the old behavior.
+
 ## 0.9.13.3 (2026-12-15)
 
 A bug-fix release with the same CEF 158 as 0.9.13.0. The patched CEF tarballs are not attached

@@ -181,13 +181,30 @@ void ImageCompressor::updateNotify(MCE) {
 
 void ImageCompressor::sendCompressedImageNow(MCE,
     shared_ptr<HTTPRequest> httpRequest,
+    uint64_t imgIdx,
+    uint64_t shownImgIdx,
     optional<FrameLogRequest> logRequest
 ) {
     REQUIRE_API_THREAD();
 
     flush(mce);
 
-    const CompressedImage& image = compressedImage_;
+    steady_clock::time_point now = steady_clock::now();
+    bool unchanged =
+        clientShowsCurrentImage_(shownImgIdx) &&
+        now - lastFullImageTime_ < FullImageInterval;
+
+    CompressedImage image =
+        unchanged ? unchangedImage_(compressedImage_) : compressedImage_;
+    if(!unchanged) {
+        lastFullImageTime_ = now;
+    }
+
+    sentImages_.emplace_back(imgIdx, compressedImage_.frameIdx);
+    if(sentImages_.size() > 32) {
+        sentImages_.erase(sentImages_.begin());
+    }
+
     function<void(ostream&)> body = image.writeBody;
 
     if(frameLog_ && logRequest) {
@@ -201,6 +218,7 @@ void ImageCompressor::sendCompressedImageNow(MCE,
         ss << ",\"imm\":" << (logRequest->immediate ? 1 : 0);
         ss << ",\"frame\":" << image.frameIdx;
         ss << ",\"new\":" << (compressedImageUpdated_ ? 1 : 0);
+        ss << ",\"same\":" << (unchanged ? 1 : 0);
         ss << ",\"fmt\":\"" << (image.mimeType == "image/png" ? "png" : "jpeg") << "\"";
         ss << ",\"q\":" << image.quality;
         ss << ",\"w\":" << image.width;
@@ -236,21 +254,40 @@ void ImageCompressor::sendCompressedImageNow(MCE,
 
 void ImageCompressor::sendCompressedImageWait(MCE,
     shared_ptr<HTTPRequest> httpRequest,
+    uint64_t imgIdx,
+    uint64_t shownImgIdx,
     optional<FrameLogRequest> logRequest
 ) {
     REQUIRE_API_THREAD();
 
     flush(mce);
 
-    if(compressedImageUpdated_) {
-        sendCompressedImageNow(mce, httpRequest, logRequest);
+    // Waiting only makes sense if the client already has the most recent
+    // image (for example, it may have been sent in response to a request that
+    // the client abandoned). Clients that do not tell which image they show
+    // (shownImgIdx = 0) wait whenever no new image is available.
+    bool wait = shownImgIdx == 0
+        ? !compressedImageUpdated_
+        : clientShowsCurrentImage_(shownImgIdx);
+    if(!wait) {
+        sendCompressedImageNow(mce, httpRequest, imgIdx, shownImgIdx, logRequest);
     } else {
         shared_ptr<ImageCompressor> self = shared_from_this();
-        waitTag_ = postDelayedTask(sendTimeout_, [self, httpRequest, logRequest]() {
-            REQUIRE_API_THREAD();
-            self->sendCompressedImageNow(mce, httpRequest, logRequest);
-        });
+        waitTag_ = postDelayedTask(
+            sendTimeout_,
+            [self, httpRequest, imgIdx, shownImgIdx, logRequest]() {
+                REQUIRE_API_THREAD();
+                self->sendCompressedImageNow(
+                    mce, httpRequest, imgIdx, shownImgIdx, logRequest
+                );
+            }
+        );
     }
+}
+
+void ImageCompressor::resetSentImages() {
+    REQUIRE_API_THREAD();
+    sentImages_.clear();
 }
 
 void ImageCompressor::stopFetching() {
@@ -334,8 +371,9 @@ tuple<vector<uint8_t>, size_t, size_t> ImageCompressor::fetchImage_(MCE) {
             srcWidth = min(srcWidth, (size_t)16384);
             srcHeight = min(srcHeight, (size_t)16384);
 
-            width = srcWidth;
-            height = srcHeight;
+            // Never as small as an unchanged image.
+            width = max(srcWidth, UnchangedMaxWidth + 1);
+            height = max(srcHeight, UnchangedMaxHeight + 1);
 
             while((int)(width % (size_t)IframeSignalCount) != iframeSignal_) {
                 ++width;
@@ -365,6 +403,48 @@ tuple<vector<uint8_t>, size_t, size_t> ImageCompressor::fetchImage_(MCE) {
     }
 
     return {move(data), width, height};
+}
+
+bool ImageCompressor::clientShowsCurrentImage_(uint64_t shownImgIdx) {
+    REQUIRE_API_THREAD();
+
+    if(compressedImageUpdated_ || shownImgIdx == 0) {
+        return false;
+    }
+    for(const pair<uint64_t, uint64_t>& sent : sentImages_) {
+        if(sent.first == shownImgIdx) {
+            return sent.second == compressedImage_.frameIdx;
+        }
+    }
+    return false;
+}
+
+ImageCompressor::CompressedImage ImageCompressor::unchangedImage_(
+    const CompressedImage& current
+) {
+    REQUIRE_API_THREAD();
+
+    // Same signals as the current image: width % 2 and height % 3.
+    size_t widthMod = current.width % (size_t)IframeSignalCount;
+    size_t heightMod = current.height % (size_t)CursorSignalCount;
+    optional<CompressedImage>& cached = unchangedImages_[widthMod][heightMod];
+    if(!cached) {
+        size_t width = 2 + widthMod;
+        size_t height = 3 + heightMod;
+        static_assert(UnchangedMaxWidth == 3 && UnchangedMaxHeight == 5);
+        cached = compressJPEG_(
+            vector<uint8_t>(4 * width * height, (uint8_t)255), width, height, 90
+        );
+        cached->quality = 90;
+        cached->width = width;
+        cached->height = height;
+        cached->compressMs = 0.0;
+    }
+
+    CompressedImage ret = *cached;
+    ret.frameIdx = current.frameIdx;
+    ret.captureMs = current.captureMs;
+    return ret;
 }
 
 void ImageCompressor::pump_(MCE) {
