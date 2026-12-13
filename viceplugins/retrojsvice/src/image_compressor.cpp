@@ -43,6 +43,69 @@ ImageCompressor::CompressedImage whiteJPEGPixel() {
     };
 }
 
+// A white GIF of the given size (at most 255 pixels): far smaller than a JPEG,
+// whose tables alone take about 600 bytes, and supported by every browser.
+ImageCompressor::CompressedImage whiteGIF(size_t width, size_t height) {
+    REQUIRE(width >= 1 && height >= 1 && width * height <= 255);
+
+    vector<uint8_t> gif = {'G', 'I', 'F', '8', '9', 'a'};
+    auto put16 = [&](size_t v) {
+        gif.push_back((uint8_t)(v & 255));
+        gif.push_back((uint8_t)(v >> 8));
+    };
+    put16(width);
+    put16(height);
+    gif.insert(gif.end(), {0x80, 0, 0});  // global color table of 2 colors
+    gif.insert(gif.end(), {255, 255, 255, 0, 0, 0});
+    gif.push_back(0x2C);  // image descriptor
+    put16(0);
+    put16(0);
+    put16(width);
+    put16(height);
+    gif.push_back(0);
+    gif.push_back(2);  // LZW minimum code size: 3-bit codes, clear = 4, end = 5
+
+    // Pixels (color 0) in pairs after a clear code, so that the code size
+    // never grows past 3 bits.
+    vector<int> codes;
+    for(size_t i = 0; i < width * height; ++i) {
+        if(i % 2 == 0) {
+            codes.push_back(4);
+        }
+        codes.push_back(0);
+    }
+    codes.push_back(5);
+    vector<uint8_t> data;
+    uint32_t bits = 0;
+    int bitCount = 0;
+    for(int code : codes) {
+        bits |= (uint32_t)code << bitCount;
+        bitCount += 3;
+        while(bitCount >= 8) {
+            data.push_back((uint8_t)(bits & 255));
+            bits >>= 8;
+            bitCount -= 8;
+        }
+    }
+    if(bitCount > 0) {
+        data.push_back((uint8_t)(bits & 255));
+    }
+    REQUIRE(data.size() < 256);
+    gif.push_back((uint8_t)data.size());
+    gif.insert(gif.end(), data.begin(), data.end());
+    gif.push_back(0);
+    gif.push_back(0x3B);
+
+    shared_ptr<vector<uint8_t>> shared = make_shared<vector<uint8_t>>(move(gif));
+    ImageCompressor::CompressedImage ret;
+    ret.mimeType = "image/gif";
+    ret.length = shared->size();
+    ret.writeBody = [shared](ostream& out) {
+        out.write((const char*)shared->data(), shared->size());
+    };
+    return ret;
+}
+
 ImageCompressor::CompressedImage compressPNG_(
     const uint8_t* imageData,
     size_t imageWidth,
@@ -356,7 +419,7 @@ void ImageCompressor::sendCompressedImageNow(MCE,
         if(patch) {
             ss << ",\"x\":" << image.x << ",\"y\":" << image.y;
         }
-        ss << ",\"fmt\":\"" << (image.mimeType == "image/png" ? "png" : "jpeg") << "\"";
+        ss << ",\"fmt\":\"" << image.mimeType.substr(6) << "\"";
         ss << ",\"q\":" << image.quality;
         ss << ",\"w\":" << image.width;
         ss << ",\"h\":" << image.height;
@@ -589,9 +652,8 @@ ImageCompressor::CompressedImage ImageCompressor::unchangedImage_(
         size_t width = 2 + widthMod;
         size_t height = 3 + heightMod;
         static_assert(UnchangedMaxWidth == 3 && UnchangedMaxHeight == 5);
-        vector<uint8_t> white(4 * width * height, (uint8_t)255);
-        cached = compressJPEG_(white.data(), width, height, width, 90);
-        cached->quality = 90;
+        cached = whiteGIF(width, height);
+        cached->quality = 0;
         cached->width = width;
         cached->height = height;
         cached->compressMs = 0.0;

@@ -31,6 +31,8 @@ and the [original releases page](https://github.com/ttalvitie/browservice/releas
   sooner, because they no longer decode the whole view each time, and much less data is sent.
   The page uses this only after it has seen that the browser keeps the small cookie that tells
   it where a part belongs; otherwise it keeps getting full images.
+- The tiny "unchanged" image is now a GIF of about 40 bytes instead of a JPEG of about 630
+  bytes, so a page that stands still or is waiting for input sends even less data.
 
 ## 0.9.13.3 (2026-12-15)
 
