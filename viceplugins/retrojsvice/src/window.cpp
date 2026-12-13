@@ -132,25 +132,27 @@ void Window::handleHTTPRequest(MCE, shared_ptr<HTTPRequest> request) {
         string subPath = move(pathSplit[2]);
 
         if(method == "GET" && pathBase == "image") {
-            vector<string> subPathSplit = splitStr(subPath, '/', 7);
+            vector<string> subPathSplit = splitStr(subPath, '/', 8);
             if(
-                subPathSplit.size() == 8 &&
+                subPathSplit.size() == 9 &&
                 isNonEmptyNumericStr(subPathSplit[0]) &&
                 isNonEmptyNumericStr(subPathSplit[1]) &&
                 isNonEmptyNumericStr(subPathSplit[2]) &&
                 (subPathSplit[3] == "0" || subPathSplit[3] == "1") &&
-                isNonEmptyNumericStr(subPathSplit[4]) &&
+                (subPathSplit[4] == "0" || subPathSplit[4] == "1") &&
                 isNonEmptyNumericStr(subPathSplit[5]) &&
-                isNonEmptyNumericStr(subPathSplit[6])
+                isNonEmptyNumericStr(subPathSplit[6]) &&
+                isNonEmptyNumericStr(subPathSplit[7])
             ) {
                 optional<uint64_t> mainIdx = parseString<uint64_t>(subPathSplit[0]);
                 optional<uint64_t> imgIdx = parseString<uint64_t>(subPathSplit[1]);
                 optional<uint64_t> shownImgIdx = parseString<uint64_t>(subPathSplit[2]);
-                optional<int> immediate = parseString<int>(subPathSplit[3]);
-                optional<int> width = parseString<int>(subPathSplit[4]);
-                optional<int> height = parseString<int>(subPathSplit[5]);
-                optional<uint64_t> startEventIdx = parseString<uint64_t>(subPathSplit[6]);
-                string eventStr = subPathSplit[7];
+                bool patchOk = subPathSplit[3] == "1";
+                optional<int> immediate = parseString<int>(subPathSplit[4]);
+                optional<int> width = parseString<int>(subPathSplit[5]);
+                optional<int> height = parseString<int>(subPathSplit[6]);
+                optional<uint64_t> startEventIdx = parseString<uint64_t>(subPathSplit[7]);
+                string eventStr = subPathSplit[8];
 
                 if(
                     mainIdx && imgIdx && shownImgIdx && immediate &&
@@ -162,6 +164,7 @@ void Window::handleHTTPRequest(MCE, shared_ptr<HTTPRequest> request) {
                         *mainIdx,
                         *imgIdx,
                         *shownImgIdx,
+                        patchOk,
                         *immediate,
                         *width,
                         *height,
@@ -471,7 +474,7 @@ void Window::onImageCompressorRenderGUI(
 
 void Window::afterConstruct_(shared_ptr<Window> self) {
     imageCompressor_ = ImageCompressor::create(
-        self, milliseconds(2000), initialQuality_, frameLog_
+        self, milliseconds(2000), initialQuality_, frameLog_, pathPrefix_ + "/"
     );
 
     updateInactivityTimeout_();
@@ -853,6 +856,7 @@ void Window::handleImageRequest_(MCE,
     uint64_t mainIdx,
     uint64_t imgIdx,
     uint64_t shownImgIdx,
+    bool patchOk,
     int immediate,
     int width,
     int height,
@@ -902,11 +906,11 @@ void Window::handleImageRequest_(MCE,
 
         if(immediate) {
             imageCompressor_->sendCompressedImageNow(
-                mce, request, imgIdx, shownImgIdx, logRequest
+                mce, request, imgIdx, shownImgIdx, patchOk, logRequest
             );
         } else {
             imageCompressor_->sendCompressedImageWait(
-                mce, request, imgIdx, shownImgIdx, logRequest
+                mce, request, imgIdx, shownImgIdx, patchOk, logRequest
             );
         }
     }

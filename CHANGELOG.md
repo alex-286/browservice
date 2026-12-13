@@ -24,6 +24,13 @@ and the [original releases page](https://github.com/ttalvitie/browservice/releas
   server answers with a tiny "unchanged" image of a few pixels that the page keeps hidden. To be
   safe, a full image is still sent every 30 seconds. Browsers that do not report image sizes
   when an image has loaded keep the old behavior.
+- When only a small part of the view changes, such as a typed letter, a blinking text cursor or
+  a small animation, Browservice sends only that part instead of the whole view. The page lays it
+  over the last full image and drops older parts that it covers; when eight parts are shown, or
+  when more than half the view changed, a full image follows. Slow computers show changes
+  sooner, because they no longer decode the whole view each time, and much less data is sent.
+  The page uses this only after it has seen that the browser keeps the small cookie that tells
+  it where a part belongs; otherwise it keeps getting full images.
 
 ## 0.9.13.3 (2026-12-15)
 

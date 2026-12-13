@@ -42,7 +42,8 @@ public:
         weak_ptr<ImageCompressorEventHandler> eventHandler,
         steady_clock::duration sendTimeout,
         int quality,
-        shared_ptr<FrameLog> frameLog
+        shared_ptr<FrameLog> frameLog,
+        string cookiePath
     );
     ~ImageCompressor();
 
@@ -59,8 +60,22 @@ public:
         int quality;
         size_t width;
         size_t height;
+        // Only for full images: the size of the view in the image; the rest
+        // is padding whose size carries the signals.
+        size_t viewWidth = 0;
+        size_t viewHeight = 0;
         double captureMs;
         double compressMs;
+
+        // Only for patches: the position of the patch in the full image and
+        // the frame it applies to.
+        size_t x = 0;
+        size_t y = 0;
+        uint64_t baseFrameIdx = 0;
+
+        // For full images: the part that changed since the previous frame, if
+        // it is small enough to be worth sending on its own.
+        shared_ptr<CompressedImage> patch;
     };
 
     // Supported values: 10..100 for JPEG and 101 for PNG.
@@ -74,13 +89,18 @@ public:
     // client shows (0 if none). If the client already shows the most recent
     // image, a tiny "unchanged" image (at most UnchangedMaxWidth x
     // UnchangedMaxHeight pixels, carrying the same signals in its size) is sent
-    // in its place; the client keeps showing its image. Every
-    // FullImageInterval, the full image is sent anyway. If logRequest is given
-    // and the frame log is enabled, the response is logged.
+    // in its place; the client keeps showing its image. If patchOk is set and
+    // the client shows the previous frame, only the changed part is sent (a
+    // patch). Every FullImageInterval, the full image is sent anyway. Every
+    // response sets the cookie "bsvimg" (path cookiePath) to
+    // "<imgIdx>_<kind>_<x>_<y>", where kind is F (full image), P (patch at x,
+    // y) or U (unchanged). If logRequest is given and the frame log is
+    // enabled, the response is logged.
     void sendCompressedImageNow(MCE,
         shared_ptr<HTTPRequest> httpRequest,
         uint64_t imgIdx,
         uint64_t shownImgIdx,
+        bool patchOk,
         optional<FrameLogRequest> logRequest
     );
 
@@ -91,6 +111,7 @@ public:
         shared_ptr<HTTPRequest> httpRequest,
         uint64_t imgIdx,
         uint64_t shownImgIdx,
+        bool patchOk,
         optional<FrameLogRequest> logRequest
     );
 
@@ -131,18 +152,25 @@ private:
     void afterConstruct_(shared_ptr<ImageCompressor> self);
 
 
-    tuple<vector<uint8_t>, size_t, size_t> fetchImage_(MCE);
+    // Returns the image, its width and height, and the width and height of
+    // the view in it (the rest is padding whose size carries the signals).
+    tuple<vector<uint8_t>, size_t, size_t, size_t, size_t> fetchImage_(MCE);
 
+    optional<uint64_t> shownFrame_(uint64_t shownImgIdx);
     bool clientShowsCurrentImage_(uint64_t shownImgIdx);
     CompressedImage unchangedImage_(const CompressedImage& current);
 
     void pump_(MCE);
-    void compressTaskDone_(MCE, CompressedImage compressedImage);
+    void compressTaskDone_(MCE,
+        CompressedImage compressedImage,
+        shared_ptr<const vector<uint8_t>> imageData
+    );
 
     weak_ptr<ImageCompressorEventHandler> eventHandler_;
     steady_clock::duration sendTimeout_;
     int quality_;
     shared_ptr<FrameLog> frameLog_;
+    string cookiePath_;
     uint64_t frameCount_;
 
     int iframeSignal_;
@@ -160,10 +188,17 @@ private:
     shared_ptr<DelayedTaskTag> waitTag_;
     CompressedImage compressedImage_;
 
+    // The uncompressed pixels of compressedImage_ (the base for the patch of
+    // the next frame); null if not available.
+    shared_ptr<const vector<uint8_t>> compressedImageData_;
+
     // (request index, frame index) of the most recent responses, oldest
     // first.
     vector<pair<uint64_t, uint64_t>> sentImages_;
     steady_clock::time_point lastFullImageTime_;
+    // Set by setQuality: the next frame, the first with the new quality, gets
+    // no patch, so that the client shows the new quality at once.
+    bool qualityChanged_;
     // Unchanged images by [width % 2][height % 3] of the image they stand for.
     optional<CompressedImage> unchangedImages_[2][3];
 

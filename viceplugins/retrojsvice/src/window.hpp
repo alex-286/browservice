@@ -134,6 +134,7 @@ private:
         uint64_t mainIdx,
         uint64_t imgIdx,
         uint64_t shownImgIdx,
+        bool patchOk,
         int immediate,
         int width,
         int height,
