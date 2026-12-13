@@ -459,6 +459,7 @@ void ImageCompressor::sendCompressedImageWait(MCE,
     uint64_t imgIdx,
     uint64_t shownImgIdx,
     bool patchOk,
+    bool inputWait,
     optional<FrameLogRequest> logRequest
 ) {
     REQUIRE_API_THREAD();
@@ -479,7 +480,7 @@ void ImageCompressor::sendCompressedImageWait(MCE,
     } else {
         shared_ptr<ImageCompressor> self = shared_from_this();
         waitTag_ = postDelayedTask(
-            sendTimeout_,
+            inputWait ? InputWaitTimeout : sendTimeout_,
             [self, httpRequest, imgIdx, shownImgIdx, patchOk, logRequest]() {
                 REQUIRE_API_THREAD();
                 self->sendCompressedImageNow(

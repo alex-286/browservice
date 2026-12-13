@@ -106,12 +106,16 @@ public:
 
     // Like sendCompressedImageNow, but if the client already shows the most
     // recent image, wait until a new compressed image is available or the
-    // timeout sendTimeout (given in constructor) is reached.
+    // timeout is reached: sendTimeout (given in constructor), or InputWaitTimeout
+    // if inputWait is set. The page sets it on a request that it sent at once to
+    // deliver input; the picture that the input changes usually follows within a
+    // few frames, and sending it in reply saves the client a round trip.
     void sendCompressedImageWait(MCE,
         shared_ptr<HTTPRequest> httpRequest,
         uint64_t imgIdx,
         uint64_t shownImgIdx,
         bool patchOk,
+        bool inputWait,
         optional<FrameLogRequest> logRequest
     );
 
@@ -123,6 +127,8 @@ public:
     static constexpr size_t UnchangedMaxHeight = 5;
     static constexpr steady_clock::duration FullImageInterval =
         std::chrono::seconds(30);
+    static constexpr steady_clock::duration InputWaitTimeout =
+        std::chrono::milliseconds(100);
 
     // Make sure that the compressor will never call onImageCompressorFetchImage
     // again (effectively stopping the compressor from starting to compress new

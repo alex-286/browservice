@@ -33,6 +33,11 @@ and the [original releases page](https://github.com/ttalvitie/browservice/releas
   it where a part belongs; otherwise it keeps getting full images.
 - The tiny "unchanged" image is now a GIF of about 40 bytes instead of a JPEG of about 630
   bytes, so a page that stands still or is waiting for input sends even less data.
+- Key presses and clicks show up one network round trip sooner. The request that carries the
+  input now waits up to 0.1 seconds for the picture the input changes and brings it back, instead
+  of returning at once with no change and leaving the picture to the next request. This matters
+  on slow connections: with 50 ms of extra network delay, a typed letter shows after about 60
+  instead of 100 ms.
 
 ## 0.9.13.3 (2026-12-15)
 
