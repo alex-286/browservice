@@ -1,6 +1,7 @@
 #include "context.hpp"
 
 #include "download.hpp"
+#include "frame_log.hpp"
 #include "html.hpp"
 #include "secrets.hpp"
 #include "upload.hpp"
@@ -203,6 +204,7 @@ variant<shared_ptr<Context>, string> Context::init(
     string httpAuthCredentials;
     bool allowQualitySelector = true;
     bool setupNavigationForwarding = true;
+    string frameLogPath;
 
     for(const pair<string, string>& option : options) {
         const string& name = option.first;
@@ -265,8 +267,18 @@ variant<shared_ptr<Context>, string> Context::init(
             } else {
                 return "Invalid value '" + value + "' for option navigation-forwarding";
             }
+        } else if(name == "frame-log") {
+            frameLogPath = value;
         } else {
             return "Unrecognized option '" + name + "'";
+        }
+    }
+
+    shared_ptr<FrameLog> frameLog;
+    if(!frameLogPath.empty()) {
+        frameLog = FrameLog::open(frameLogPath);
+        if(!frameLog) {
+            return "Could not open frame log file '" + frameLogPath + "' for writing";
         }
     }
 
@@ -278,6 +290,7 @@ variant<shared_ptr<Context>, string> Context::init(
         httpAuthCredentials,
         allowQualitySelector,
         setupNavigationForwarding,
+        frameLog,
         programName
     );
 }
@@ -289,6 +302,7 @@ Context::Context(CKey, CKey,
     string httpAuthCredentials,
     bool allowQualitySelector,
     bool setupNavigationForwarding,
+    shared_ptr<FrameLog> frameLog,
     string programName
 )
     : httpListenAddr_(httpListenAddr)
@@ -300,6 +314,7 @@ Context::Context(CKey, CKey,
     httpAuthCredentials_ = httpAuthCredentials;
     allowQualitySelector_ = allowQualitySelector;
     setupNavigationForwarding_ = setupNavigationForwarding;
+    frameLog_ = frameLog;
     programName_ = sanitizeProgramName(programName);
 
     state_ = Pending;
@@ -372,7 +387,8 @@ void Context::start(
         secretGen_,
         programName_,
         defaultQuality_,
-        setupNavigationForwarding_
+        setupNavigationForwarding_,
+        frameLog_
     );
 
     clipboardCSRFToken_ = secretGen_->generateCSRFToken();
@@ -632,6 +648,13 @@ vector<tuple<string, string, string, string>> Context::getOptionDocs() {
         "forward client back/forward buttons to the program; "
         "may have compatibility issues with some clients",
         "default: yes"
+    );
+    ret.emplace_back(
+        "frame-log",
+        "PATH",
+        "if nonempty, append one line of timing data (JSON) per image "
+        "response to this file, for performance measurements",
+        "default empty"
     );
 
     return ret;

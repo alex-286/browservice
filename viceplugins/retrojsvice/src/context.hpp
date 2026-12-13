@@ -7,6 +7,7 @@
 
 namespace retrojsvice {
 
+class FrameLog;
 class SecretGenerator;
 
 // The implementation of the vice plugin context, exposed through the C API in
@@ -33,6 +34,7 @@ public:
         string httpAuthCredentials,
         bool allowQualitySelector,
         bool setupNavigationForwarding,
+        shared_ptr<FrameLog> frameLog,
         string programName
     );
     ~Context();
@@ -147,6 +149,7 @@ private:
     string httpAuthCredentials_;
     bool allowQualitySelector_;
     bool setupNavigationForwarding_;
+    shared_ptr<FrameLog> frameLog_;
     string programName_;
 
     enum {Pending, Running, ShutdownComplete} state_;

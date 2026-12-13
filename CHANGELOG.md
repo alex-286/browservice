@@ -4,6 +4,17 @@ Changes in the [alex-286 fork](https://github.com/alex-286/browservice) of Brows
 releases of the original project up to 0.9.12.2, see the News section of the [README](README.md)
 and the [original releases page](https://github.com/ttalvitie/browservice/releases).
 
+## Unreleased
+
+### New
+
+- Frame log for performance measurements: with `--vice-opt-frame-log=FILE`, the retrojsvice
+  plugin appends one line of JSON per image response to FILE, with the time the request arrived,
+  the number of new input events in it, which frame was sent and whether it was new, the image
+  format, quality, size in bytes, the time the frame was captured and how long compressing it
+  took, and the times the response was handed over and fully written. The gap until the next
+  request shows how long the client needs to load and show an image. Off by default.
+
 ## 0.9.13.3 (2026-12-15)
 
 A bug-fix release with the same CEF 158 as 0.9.13.0. The patched CEF tarballs are not attached

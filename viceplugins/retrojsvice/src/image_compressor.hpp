@@ -1,6 +1,6 @@
 #pragma once
 
-#include "common.hpp"
+#include "frame_log.hpp"
 
 class PNGCompressor;
 
@@ -41,9 +41,27 @@ public:
     ImageCompressor(CKey,
         weak_ptr<ImageCompressorEventHandler> eventHandler,
         steady_clock::duration sendTimeout,
-        int quality
+        int quality,
+        shared_ptr<FrameLog> frameLog
     );
     ~ImageCompressor();
+
+    // A compressed image ready to be sent, with its metadata.
+    struct CompressedImage {
+        string mimeType;
+        uint64_t length;
+        function<void(ostream&)> writeBody;
+
+        // Data for the frame log. frameIdx is 0 for the initial placeholder;
+        // captureMs is the frame log time the image was taken from the
+        // program, or -1 without a frame log.
+        uint64_t frameIdx;
+        int quality;
+        size_t width;
+        size_t height;
+        double captureMs;
+        double compressMs;
+    };
 
     // Supported values: 10..100 for JPEG and 101 for PNG.
     int quality();
@@ -51,12 +69,19 @@ public:
 
     void updateNotify(MCE);
 
-    // Send the most recent compressed image immediately.
-    void sendCompressedImageNow(MCE, shared_ptr<HTTPRequest> httpRequest);
+    // Send the most recent compressed image immediately. If logRequest is
+    // given and the frame log is enabled, the response is logged.
+    void sendCompressedImageNow(MCE,
+        shared_ptr<HTTPRequest> httpRequest,
+        optional<FrameLogRequest> logRequest
+    );
 
     // Send the image once a new compressed image is available or the timeout
     // sendTimeout (given in constructor) is reached.
-    void sendCompressedImageWait(MCE, shared_ptr<HTTPRequest> httpRequest);
+    void sendCompressedImageWait(MCE,
+        shared_ptr<HTTPRequest> httpRequest,
+        optional<FrameLogRequest> logRequest
+    );
 
     // Make sure that the compressor will never call onImageCompressorFetchImage
     // again (effectively stopping the compressor from starting to compress new
@@ -85,7 +110,6 @@ public:
 private:
     void afterConstruct_(shared_ptr<ImageCompressor> self);
 
-    typedef function<void(shared_ptr<HTTPRequest>)> CompressedImage;
 
     tuple<vector<uint8_t>, size_t, size_t> fetchImage_(MCE);
 
@@ -95,6 +119,8 @@ private:
     weak_ptr<ImageCompressorEventHandler> eventHandler_;
     steady_clock::duration sendTimeout_;
     int quality_;
+    shared_ptr<FrameLog> frameLog_;
+    uint64_t frameCount_;
 
     int iframeSignal_;
     int cursorSignal_;

@@ -5,13 +5,13 @@
 #include "png.hpp"
 #include "task_queue.hpp"
 
+#include <iomanip>
+
 namespace retrojsvice {
 
 namespace {
 
-void serveWhiteJPEGPixel(shared_ptr<HTTPRequest> request) {
-    REQUIRE_API_THREAD();
-
+ImageCompressor::CompressedImage whiteJPEGPixel() {
     // 1x1 white JPEG
     vector<uint8_t> data = {
         255, 216, 255, 224, 0, 16, 74, 70, 73, 70, 0, 1, 1, 1, 0, 72, 0, 72,
@@ -30,18 +30,20 @@ void serveWhiteJPEGPixel(shared_ptr<HTTPRequest> request) {
         17, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 255, 218, 0,
         12, 3, 1, 0, 2, 17, 3, 17, 0, 63, 0, 84, 193, 255, 217
     };
-    uint64_t contentLength = data.size();
-    request->sendResponse(
-        200,
+    shared_ptr<vector<uint8_t>> shared =
+        make_shared<vector<uint8_t>>(move(data));
+
+    return {
         "image/jpeg",
-        contentLength,
-        [data{move(data)}](ostream& out) {
-            out.write((const char*)data.data(), data.size());
-        }
-    );
+        (uint64_t)shared->size(),
+        [shared](ostream& out) {
+            out.write((const char*)shared->data(), shared->size());
+        },
+        0, 0, 1, 1, -1.0, 0.0
+    };
 }
 
-function<void(shared_ptr<HTTPRequest>)> compressPNG_(
+ImageCompressor::CompressedImage compressPNG_(
     vector<uint8_t> imageData,
     size_t imageWidth,
     size_t imageHeight,
@@ -65,23 +67,18 @@ function<void(shared_ptr<HTTPRequest>)> compressPNG_(
         length += chunk.size();
     }
 
-    return [png, length](shared_ptr<HTTPRequest> request) {
-        REQUIRE_API_THREAD();
-
-        request->sendResponse(
-            200,
-            "image/png",
-            length,
-            [png](ostream& out) {
-                for(const vector<uint8_t>& chunk : *png) {
-                    out.write((const char*)chunk.data(), chunk.size());
-                }
-            }
-        );
+    ImageCompressor::CompressedImage ret;
+    ret.mimeType = "image/png";
+    ret.length = length;
+    ret.writeBody = [png](ostream& out) {
+        for(const vector<uint8_t>& chunk : *png) {
+            out.write((const char*)chunk.data(), chunk.size());
+        }
     };
+    return ret;
 }
 
-function<void(shared_ptr<HTTPRequest>)> compressJPEG_(
+ImageCompressor::CompressedImage compressJPEG_(
     vector<uint8_t> imageData,
     size_t imageWidth,
     size_t imageHeight,
@@ -98,18 +95,20 @@ function<void(shared_ptr<HTTPRequest>)> compressJPEG_(
         imageWidth,
         quality
     ));
-    return [jpeg](shared_ptr<HTTPRequest> request) {
-        REQUIRE_API_THREAD();
 
-        request->sendResponse(
-            200,
-            "image/jpeg",
-            jpeg->length,
-            [jpeg](ostream& out) {
-                out.write((const char*)jpeg->data.get(), jpeg->length);
-            }
-        );
+    ImageCompressor::CompressedImage ret;
+    ret.mimeType = "image/jpeg";
+    ret.length = jpeg->length;
+    ret.writeBody = [jpeg](ostream& out) {
+        out.write((const char*)jpeg->data.get(), jpeg->length);
     };
+    return ret;
+}
+
+string formatMs(double ms) {
+    stringstream ss;
+    ss << std::fixed << std::setprecision(1) << ms;
+    return ss.str();
 }
 
 }
@@ -117,7 +116,8 @@ function<void(shared_ptr<HTTPRequest>)> compressJPEG_(
 ImageCompressor::ImageCompressor(CKey,
     weak_ptr<ImageCompressorEventHandler> eventHandler,
     steady_clock::duration sendTimeout,
-    int quality
+    int quality,
+    shared_ptr<FrameLog> frameLog
 ) {
     REQUIRE_API_THREAD();
     REQUIRE(quality >= 10 && quality <= 101);
@@ -126,6 +126,8 @@ ImageCompressor::ImageCompressor(CKey,
     sendTimeout_ = sendTimeout;
 
     quality_ = quality;
+    frameLog_ = frameLog;
+    frameCount_ = 0;
 
     iframeSignal_ = 1;
     cursorSignal_ = 1;
@@ -138,7 +140,7 @@ ImageCompressor::ImageCompressor(CKey,
     compressorShutdownScheduled_ = false;
     compressorTaskScheduled_ = false;
 
-    compressedImage_ = serveWhiteJPEGPixel;
+    compressedImage_ = whiteJPEGPixel();
 
     fetchingStopped_ = false;
     imageUpdated_ = false;
@@ -178,32 +180,75 @@ void ImageCompressor::updateNotify(MCE) {
 }
 
 void ImageCompressor::sendCompressedImageNow(MCE,
-    shared_ptr<HTTPRequest> httpRequest
+    shared_ptr<HTTPRequest> httpRequest,
+    optional<FrameLogRequest> logRequest
 ) {
     REQUIRE_API_THREAD();
 
     flush(mce);
 
-    compressedImage_(httpRequest);
+    const CompressedImage& image = compressedImage_;
+    function<void(ostream&)> body = image.writeBody;
+
+    if(frameLog_ && logRequest) {
+        // Everything but the time the response was written is known now;
+        // the line is completed and written by the HTTP thread.
+        stringstream ss;
+        ss << "{\"t\":" << formatMs(logRequest->arrivalMs);
+        ss << ",\"win\":" << logRequest->window;
+        ss << ",\"img\":" << logRequest->imgIdx;
+        ss << ",\"ev\":" << logRequest->newEvents;
+        ss << ",\"imm\":" << (logRequest->immediate ? 1 : 0);
+        ss << ",\"frame\":" << image.frameIdx;
+        ss << ",\"new\":" << (compressedImageUpdated_ ? 1 : 0);
+        ss << ",\"fmt\":\"" << (image.mimeType == "image/png" ? "png" : "jpeg") << "\"";
+        ss << ",\"q\":" << image.quality;
+        ss << ",\"w\":" << image.width;
+        ss << ",\"h\":" << image.height;
+        ss << ",\"bytes\":" << image.length;
+        ss << ",\"cap\":" << formatMs(image.captureMs);
+        ss << ",\"cms\":" << formatMs(image.compressMs);
+        ss << ",\"send\":" << formatMs(frameLog_->nowMs());
+        string linePrefix = ss.str();
+
+        shared_ptr<FrameLog> frameLog = frameLog_;
+        body = [
+            writeBody{image.writeBody},
+            frameLog,
+            linePrefix{move(linePrefix)}
+        ](ostream& out) {
+            writeBody(out);
+            out.flush();
+            bool ok = out.good();
+            frameLog->writeLine(
+                linePrefix +
+                ",\"done\":" + formatMs(frameLog->nowMs()) +
+                ",\"ok\":" + (ok ? "1" : "0") + "}"
+            );
+        };
+    }
+
+    httpRequest->sendResponse(200, image.mimeType, image.length, move(body));
 
     compressedImageUpdated_ = false;
     pump_(mce);
 }
 
 void ImageCompressor::sendCompressedImageWait(MCE,
-    shared_ptr<HTTPRequest> httpRequest
+    shared_ptr<HTTPRequest> httpRequest,
+    optional<FrameLogRequest> logRequest
 ) {
     REQUIRE_API_THREAD();
 
     flush(mce);
 
     if(compressedImageUpdated_) {
-        sendCompressedImageNow(mce, httpRequest);
+        sendCompressedImageNow(mce, httpRequest, logRequest);
     } else {
         shared_ptr<ImageCompressor> self = shared_from_this();
-        waitTag_ = postDelayedTask(sendTimeout_, [self, httpRequest]() {
+        waitTag_ = postDelayedTask(sendTimeout_, [self, httpRequest, logRequest]() {
             REQUIRE_API_THREAD();
-            self->sendCompressedImageNow(mce, httpRequest);
+            self->sendCompressedImageNow(mce, httpRequest, logRequest);
         });
     }
 }
@@ -338,6 +383,8 @@ void ImageCompressor::pump_(MCE) {
     imageUpdated_ = false;
 
     int quality = quality_;
+    uint64_t frameIdx = ++frameCount_;
+    double captureMs = frameLog_ ? frameLog_->nowMs() : -1.0;
 
     vector<uint8_t> imageData;
     size_t imageWidth;
@@ -350,10 +397,14 @@ void ImageCompressor::pump_(MCE) {
         self,
         pngCompressor,
         quality,
+        frameIdx,
+        captureMs,
         imageData{move(imageData)},
         imageWidth,
         imageHeight
     ]() {
+        steady_clock::time_point compressStart = steady_clock::now();
+
         CompressedImage compressedImage;
         if(quality == 101) {
             compressedImage =
@@ -362,6 +413,15 @@ void ImageCompressor::pump_(MCE) {
             compressedImage =
                 compressJPEG_(imageData, imageWidth, imageHeight, quality);
         }
+
+        compressedImage.frameIdx = frameIdx;
+        compressedImage.quality = quality;
+        compressedImage.width = imageWidth;
+        compressedImage.height = imageHeight;
+        compressedImage.captureMs = captureMs;
+        compressedImage.compressMs = std::chrono::duration<double, std::milli>(
+            steady_clock::now() - compressStart
+        ).count();
 
         postTask(self, &ImageCompressor::compressTaskDone_, mce, compressedImage);
     };

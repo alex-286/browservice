@@ -67,7 +67,8 @@ public:
         shared_ptr<SecretGenerator> secretGen,
         string programName,
         int defaultQuality,
-        bool setupNavigationForwarding
+        bool setupNavigationForwarding,
+        shared_ptr<FrameLog> frameLog
     );
     ~WindowManager();
 
@@ -149,6 +150,7 @@ private:
     string programName_;
     int defaultQuality_;
     bool setupNavigationForwarding_;
+    shared_ptr<FrameLog> frameLog_;
 };
 
 }

@@ -17,7 +17,8 @@ Window::Window(CKey,
     string programName,
     bool allowPNG,
     int initialQuality,
-    bool setupNavigationForwarding
+    bool setupNavigationForwarding,
+    shared_ptr<FrameLog> frameLog
 ) {
     REQUIRE_API_THREAD();
     REQUIRE(handle);
@@ -31,6 +32,7 @@ Window::Window(CKey,
     allowPNG_ = allowPNG;
     initialQuality_ = initialQuality;
     setupNavigationForwarding_ = setupNavigationForwarding;
+    frameLog_ = frameLog;
     secretGen_ = secretGen;
     snakeOilKeyCipherKey_ = secretGen_->generateSnakeOilCipherKey();
 
@@ -257,7 +259,8 @@ shared_ptr<Window> Window::createPopup(uint64_t popupHandle) {
         programName_,
         allowPNG_,
         imageCompressor_->quality(),
-        setupNavigationForwarding_
+        setupNavigationForwarding_,
+        frameLog_
     );
 
     shared_ptr<Window> self = shared_from_this();
@@ -462,7 +465,7 @@ void Window::onImageCompressorRenderGUI(
 
 void Window::afterConstruct_(shared_ptr<Window> self) {
     imageCompressor_ = ImageCompressor::create(
-        self, milliseconds(2000), initialQuality_
+        self, milliseconds(2000), initialQuality_, frameLog_
     );
 
     updateInactivityTimeout_();
@@ -853,8 +856,22 @@ void Window::handleImageRequest_(MCE,
     } else {
         updateInactivityTimeout_();
 
+        optional<FrameLogRequest> logRequest;
+        if(frameLog_) {
+            logRequest = FrameLogRequest();
+            logRequest->window = handle_;
+            logRequest->imgIdx = imgIdx;
+            logRequest->immediate = (bool)immediate;
+            logRequest->arrivalMs = frameLog_->nowMs();
+        }
+        uint64_t eventIdxBefore = curEventIdx_;
+
         handleEvents_(mce, startEventIdx, move(eventStr));
         curImgIdx_ = imgIdx;
+
+        if(logRequest) {
+            logRequest->newEvents = curEventIdx_ - eventIdxBefore;
+        }
 
         width = min(max(width, 1), 16384);
         height = min(max(height, 1), 16384);
@@ -876,9 +893,9 @@ void Window::handleImageRequest_(MCE,
         }
 
         if(immediate) {
-            imageCompressor_->sendCompressedImageNow(mce, request);
+            imageCompressor_->sendCompressedImageNow(mce, request, logRequest);
         } else {
-            imageCompressor_->sendCompressedImageWait(mce, request);
+            imageCompressor_->sendCompressedImageWait(mce, request, logRequest);
         }
     }
 }
