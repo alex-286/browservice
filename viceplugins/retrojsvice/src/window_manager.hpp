@@ -68,7 +68,8 @@ public:
         string programName,
         int defaultQuality,
         bool setupNavigationForwarding,
-        shared_ptr<FrameLog> frameLog
+        shared_ptr<FrameLog> frameLog,
+        int pngThreads
     );
     ~WindowManager();
 
@@ -151,6 +152,7 @@ private:
     int defaultQuality_;
     bool setupNavigationForwarding_;
     shared_ptr<FrameLog> frameLog_;
+    int pngThreads_;
 };
 
 }

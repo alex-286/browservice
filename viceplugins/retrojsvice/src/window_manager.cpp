@@ -29,7 +29,8 @@ WindowManager::WindowManager(CKey,
     string programName,
     int defaultQuality,
     bool setupNavigationForwarding,
-    shared_ptr<FrameLog> frameLog
+    shared_ptr<FrameLog> frameLog,
+    int pngThreads
 ) {
     REQUIRE_API_THREAD();
     REQUIRE(defaultQuality >= 10 && defaultQuality <= 101);
@@ -42,6 +43,7 @@ WindowManager::WindowManager(CKey,
     defaultQuality_ = defaultQuality;
     setupNavigationForwarding_ = setupNavigationForwarding;
     frameLog_ = frameLog;
+    pngThreads_ = pngThreads;
 }
 
 WindowManager::~WindowManager() {
@@ -360,7 +362,8 @@ void WindowManager::handleNewWindowRequest_(MCE, shared_ptr<HTTPRequest> request
                 allowPNG,
                 defaultQuality_,
                 setupNavigationForwarding_,
-                frameLog_
+                frameLog_,
+                pngThreads_
             );
             REQUIRE(windows_.emplace(handle, window).second);
 

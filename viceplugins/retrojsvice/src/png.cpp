@@ -348,7 +348,14 @@ std::vector<std::vector<uint8_t>> PNGCompressor::Impl::compress(
 ) {
     CHECK(width > 0 && height > 0);
 
-    size_t threadCount = std::min(workers_.size() + 1, height);
+    // Each thread compresses a strip of at least MinStripHeight rows: for smaller images
+    // (patches such as a blinking cursor), handing out the strips would cost more than it
+    // saves, and every extra strip makes the PNG a little larger.
+    const size_t MinStripHeight = 64;
+    size_t threadCount = std::min(
+        workers_.size() + 1,
+        std::max(height / MinStripHeight, (size_t)1)
+    );
 
     std::vector<JobData> jobDatas(threadCount);
     for(size_t i = 0; i < threadCount; ++i) {

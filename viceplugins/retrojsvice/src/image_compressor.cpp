@@ -289,10 +289,12 @@ ImageCompressor::ImageCompressor(CKey,
     steady_clock::duration sendTimeout,
     int quality,
     shared_ptr<FrameLog> frameLog,
+    int pngThreads,
     string cookiePath
 ) {
     REQUIRE_API_THREAD();
     REQUIRE(quality >= 10 && quality <= 101);
+    REQUIRE(pngThreads >= 1);
 
     eventHandler_ = eventHandler;
     cookiePath_ = move(cookiePath);
@@ -306,7 +308,7 @@ ImageCompressor::ImageCompressor(CKey,
     cursorSignal_ = 1;
 
     int pngThreadCount = (int)thread::hardware_concurrency();
-    pngThreadCount = min(pngThreadCount, 4);
+    pngThreadCount = min(pngThreadCount, pngThreads);
     pngThreadCount = max(pngThreadCount, 1);
     pngCompressor_ = make_shared<PNGCompressor>(pngThreadCount);
 

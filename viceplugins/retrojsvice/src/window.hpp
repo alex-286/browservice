@@ -67,7 +67,8 @@ public:
         bool allowPNG,
         int initialQuality,
         bool setupNavigationForwarding,
-        shared_ptr<FrameLog> frameLog
+        shared_ptr<FrameLog> frameLog,
+        int pngThreads
     );
     ~Window();
 
@@ -164,6 +165,7 @@ private:
     int initialQuality_;
     bool setupNavigationForwarding_;
     shared_ptr<FrameLog> frameLog_;
+    int pngThreads_;
     shared_ptr<SecretGenerator> secretGen_;
 
     // The key codes sent by the client are XOR "encrypted" using this key. Note

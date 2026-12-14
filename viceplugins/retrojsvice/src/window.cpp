@@ -18,7 +18,8 @@ Window::Window(CKey,
     bool allowPNG,
     int initialQuality,
     bool setupNavigationForwarding,
-    shared_ptr<FrameLog> frameLog
+    shared_ptr<FrameLog> frameLog,
+    int pngThreads
 ) {
     REQUIRE_API_THREAD();
     REQUIRE(handle);
@@ -33,6 +34,7 @@ Window::Window(CKey,
     initialQuality_ = initialQuality;
     setupNavigationForwarding_ = setupNavigationForwarding;
     frameLog_ = frameLog;
+    pngThreads_ = pngThreads;
     secretGen_ = secretGen;
     snakeOilKeyCipherKey_ = secretGen_->generateSnakeOilCipherKey();
 
@@ -269,7 +271,8 @@ shared_ptr<Window> Window::createPopup(uint64_t popupHandle) {
         allowPNG_,
         imageCompressor_->quality(),
         setupNavigationForwarding_,
-        frameLog_
+        frameLog_,
+        pngThreads_
     );
 
     shared_ptr<Window> self = shared_from_this();
@@ -474,7 +477,8 @@ void Window::onImageCompressorRenderGUI(
 
 void Window::afterConstruct_(shared_ptr<Window> self) {
     imageCompressor_ = ImageCompressor::create(
-        self, milliseconds(2000), initialQuality_, frameLog_, pathPrefix_ + "/"
+        self, milliseconds(2000), initialQuality_, frameLog_, pngThreads_,
+        pathPrefix_ + "/"
     );
 
     updateInactivityTimeout_();

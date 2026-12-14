@@ -43,6 +43,7 @@ public:
         steady_clock::duration sendTimeout,
         int quality,
         shared_ptr<FrameLog> frameLog,
+        int pngThreads,
         string cookiePath
     );
     ~ImageCompressor();

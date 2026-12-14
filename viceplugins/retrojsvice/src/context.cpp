@@ -12,6 +12,7 @@ namespace {
 
 const string defaultHTTPListenAddr = "127.0.0.1:8080";
 const int defaultHTTPMaxThreads = 100;
+const int defaultPNGThreads = 16;
 
 set<string> trueValues = {"1", "yes", "true", "enable", "enabled"};
 set<string> falseValues = {"0", "no", "false", "disable", "disabled"};
@@ -205,6 +206,7 @@ variant<shared_ptr<Context>, string> Context::init(
     bool allowQualitySelector = true;
     bool setupNavigationForwarding = true;
     string frameLogPath;
+    int pngThreads = defaultPNGThreads;
 
     for(const pair<string, string>& option : options) {
         const string& name = option.first;
@@ -269,6 +271,12 @@ variant<shared_ptr<Context>, string> Context::init(
             }
         } else if(name == "frame-log") {
             frameLogPath = value;
+        } else if(name == "png-threads") {
+            optional<int> parsed = parseString<int>(value);
+            if(!parsed.has_value() || *parsed <= 0 || *parsed > 256) {
+                return "Invalid value '" + value + "' for option png-threads";
+            }
+            pngThreads = *parsed;
         } else {
             return "Unrecognized option '" + name + "'";
         }
@@ -291,6 +299,7 @@ variant<shared_ptr<Context>, string> Context::init(
         allowQualitySelector,
         setupNavigationForwarding,
         frameLog,
+        pngThreads,
         programName
     );
 }
@@ -303,6 +312,7 @@ Context::Context(CKey, CKey,
     bool allowQualitySelector,
     bool setupNavigationForwarding,
     shared_ptr<FrameLog> frameLog,
+    int pngThreads,
     string programName
 )
     : httpListenAddr_(httpListenAddr)
@@ -315,6 +325,7 @@ Context::Context(CKey, CKey,
     allowQualitySelector_ = allowQualitySelector;
     setupNavigationForwarding_ = setupNavigationForwarding;
     frameLog_ = frameLog;
+    pngThreads_ = pngThreads;
     programName_ = sanitizeProgramName(programName);
 
     state_ = Pending;
@@ -388,7 +399,8 @@ void Context::start(
         programName_,
         defaultQuality_,
         setupNavigationForwarding_,
-        frameLog_
+        frameLog_,
+        pngThreads_
     );
 
     clipboardCSRFToken_ = secretGen_->generateCSRFToken();
@@ -655,6 +667,14 @@ vector<tuple<string, string, string, string>> Context::getOptionDocs() {
         "if nonempty, append one line of timing data (JSON) per image "
         "response to this file, for performance measurements",
         "default empty"
+    );
+    ret.emplace_back(
+        "png-threads",
+        "COUNT",
+        "maximum number of threads that compress a PNG image of a window "
+        "(also at most one per 64 image rows and one per CPU thread); "
+        "more threads make large windows faster on servers with many cores",
+        "default: " + toString(defaultPNGThreads)
     );
 
     return ret;

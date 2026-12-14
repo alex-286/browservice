@@ -43,6 +43,12 @@ and the [original releases page](https://github.com/ttalvitie/browservice/releas
   have to be sent. On ebay.de the data sent dropped from 350 to 4 kB/s, on stripe.com from 926 to
   51 kB/s; most of the other pages tried did not animate anyway. On such pages, carousels may
   no longer turn by themselves. The new option `--reduced-motion=no` turns this off.
+- PNG images are compressed by up to 16 threads instead of 4, and the number can be set with
+  `--vice-opt-png-threads=COUNT`. A thread gets at least 64 image rows, and there are never
+  more threads than the processor runs at once, so small images, such as a blinking cursor,
+  use one thread: before, they were cut into 4 strips, which made them slower and larger. On a
+  16-core server, compressing a PNG frame of a scrolling page takes 2.5 instead of 6.3 ms at
+  1920x1080 and 1.0 instead of 1.8 ms at 800x600, and a blinking cursor needs half the bytes.
 
 ## 0.9.13.3 (2026-12-15)
 

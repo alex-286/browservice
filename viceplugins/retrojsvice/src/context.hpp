@@ -35,6 +35,7 @@ public:
         bool allowQualitySelector,
         bool setupNavigationForwarding,
         shared_ptr<FrameLog> frameLog,
+        int pngThreads,
         string programName
     );
     ~Context();
@@ -150,6 +151,7 @@ private:
     bool allowQualitySelector_;
     bool setupNavigationForwarding_;
     shared_ptr<FrameLog> frameLog_;
+    int pngThreads_;
     string programName_;
 
     enum {Pending, Running, ShutdownComplete} state_;
