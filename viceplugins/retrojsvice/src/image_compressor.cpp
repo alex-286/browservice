@@ -168,11 +168,13 @@ ImageCompressor::CompressedImage compressJPEG_(
     return ret;
 }
 
+using Rect = ImageCompressor::Rect;
+
 // The rectangle [x0, x1) x [y0, y1), cut to the image (width x height) and
 // grown so that its width and height keep the signals of the image
 // (width % widthMod, height % heightMod) and stay at least minWidth x
-// minHeight. Empty if it would cover more than half the image.
-optional<tuple<size_t, size_t, size_t, size_t>> signalRect(
+// minHeight.
+Rect signalRect(
     size_t x0,
     size_t y0,
     size_t x1,
@@ -205,30 +207,21 @@ optional<tuple<size_t, size_t, size_t, size_t>> signalRect(
     grow(x0, x1, width, minWidth, widthMod);
     grow(y0, y1, height, minHeight, heightMod);
 
-    if(2 * (x1 - x0) * (y1 - y0) > width * height) {
-        return {};
-    }
-    return tuple<size_t, size_t, size_t, size_t>(x0, y0, x1 - x0, y1 - y0);
+    return Rect{x0, y0, x1 - x0, y1 - y0};
 }
 
-// The smallest rectangle [x0, x1) x [y0, y1) outside of which the views in
-// image a (width x height) and the base image b (bWidth wide) are equal, grown
-// so that its width and height keep the signals of a (width % 2, height % 3)
-// and stay larger than an unchanged image. Both images hold a view of
-// viewWidth x viewHeight; only their padding, which carries the signals, may
-// differ. Empty if the rectangle would cover more than half of a.
-optional<tuple<size_t, size_t, size_t, size_t>> changedRect(
+// The smallest rectangle outside of which the views in image a (width x
+// height) and the base image b (bWidth wide) are equal, or empty if they are
+// equal. Both images hold a view of viewWidth x viewHeight; only their padding,
+// which carries the signals, may differ.
+optional<Rect> changedRect(
     const vector<uint8_t>& a,
     size_t width,
     size_t height,
     const vector<uint8_t>& b,
     size_t bWidth,
     size_t viewWidth,
-    size_t viewHeight,
-    size_t minWidth,
-    size_t minHeight,
-    size_t widthMod,
-    size_t heightMod
+    size_t viewHeight
 ) {
     REQUIRE(a.size() == 4 * width * height);
     REQUIRE(viewWidth <= width && viewWidth <= bWidth && viewHeight <= height);
@@ -265,15 +258,56 @@ optional<tuple<size_t, size_t, size_t, size_t>> changedRect(
         x1 = xe;
     }
     if(y0 >= y1 || x0 >= x1) {
-        // Nothing changed: the smallest patch at the top left corner.
-        x0 = 0;
-        x1 = 0;
-        y0 = 0;
-        y1 = 0;
+        return {};
     }
-    return signalRect(
-        x0, y0, x1, y1, width, height, minWidth, minHeight, widthMod, heightMod
-    );
+    return Rect{x0, y0, x1 - x0, y1 - y0};
+}
+
+size_t area(const Rect& r) {
+    return r.w * r.h;
+}
+
+bool contains(const Rect& outer, const Rect& inner) {
+    return
+        outer.x <= inner.x && outer.y <= inner.y &&
+        outer.x + outer.w >= inner.x + inner.w &&
+        outer.y + outer.h >= inner.y + inner.h;
+}
+
+Rect boundingRect(const Rect& a, const Rect& b) {
+    size_t x0 = min(a.x, b.x);
+    size_t y0 = min(a.y, b.y);
+    size_t x1 = max(a.x + a.w, b.x + b.w);
+    size_t y1 = max(a.y + a.h, b.y + b.h);
+    return Rect{x0, y0, x1 - x0, y1 - y0};
+}
+
+// The parts of r outside of cut, as at most 4 rectangles: above, below, left
+// and right of it.
+vector<Rect> subtractRect(const Rect& r, const Rect& cut) {
+    size_t rx1 = r.x + r.w;
+    size_t ry1 = r.y + r.h;
+    size_t cx1 = cut.x + cut.w;
+    size_t cy1 = cut.y + cut.h;
+    if(cut.x >= rx1 || cx1 <= r.x || cut.y >= ry1 || cy1 <= r.y) {
+        return {r};
+    }
+    vector<Rect> ret;
+    size_t y0 = max(r.y, cut.y);
+    size_t y1 = min(ry1, cy1);
+    if(cut.y > r.y) {
+        ret.push_back(Rect{r.x, r.y, r.w, cut.y - r.y});
+    }
+    if(cy1 < ry1) {
+        ret.push_back(Rect{r.x, cy1, r.w, ry1 - cy1});
+    }
+    if(cut.x > r.x) {
+        ret.push_back(Rect{r.x, y0, cut.x - r.x, y1 - y0});
+    }
+    if(cx1 < rx1) {
+        ret.push_back(Rect{cx1, y0, rx1 - cx1, y1 - y0});
+    }
+    return ret;
 }
 
 string formatMs(double ms) {
@@ -293,7 +327,7 @@ ImageCompressor::ImageCompressor(CKey,
     string cookiePath
 ) {
     REQUIRE_API_THREAD();
-    REQUIRE(quality >= 10 && quality <= 101);
+    REQUIRE(quality >= 10 && quality <= AutoQuality);
     REQUIRE(pngThreads >= 1);
 
     eventHandler_ = eventHandler;
@@ -306,6 +340,10 @@ ImageCompressor::ImageCompressor(CKey,
 
     iframeSignal_ = 1;
     cursorSignal_ = 1;
+
+    clientPatchOk_ = false;
+    autoJPEGQuality_ = AutoMaxJPEGQuality;
+    framesSinceLargeChange_ = AutoMotionFrames;
 
     int pngThreadCount = (int)thread::hardware_concurrency();
     pngThreadCount = min(pngThreadCount, pngThreads);
@@ -340,7 +378,7 @@ int ImageCompressor::quality() {
 
 void ImageCompressor::setQuality(MCE, int quality) {
     REQUIRE_API_THREAD();
-    REQUIRE(quality >= 10 && quality <= 101);
+    REQUIRE(quality >= 10 && quality <= AutoQuality);
 
     if(quality != quality_) {
         quality_ = quality;
@@ -352,8 +390,17 @@ void ImageCompressor::setQuality(MCE, int quality) {
 void ImageCompressor::updateNotify(MCE) {
     REQUIRE_API_THREAD();
 
+    if(!imageUpdated_) {
+        firstUpdateTime_ = steady_clock::now();
+    }
     imageUpdated_ = true;
     pump_(mce);
+}
+
+void ImageCompressor::scrollInput() {
+    REQUIRE_API_THREAD();
+
+    lastScrollInputTime_ = steady_clock::now();
 }
 
 void ImageCompressor::sendCompressedImageNow(MCE,
@@ -386,6 +433,53 @@ void ImageCompressor::sendCompressedImageNow(MCE,
         image = compressedImage_;
         kind = 'F';
         lastFullImageTime_ = now;
+    }
+
+    // Keep track of the parts of the client's picture that came as JPEG.
+    bool lossy = image.quality >= 10 && image.quality <= 100;
+    if(kind == 'F') {
+        clientLossyRects_.clear();
+        if(lossy) {
+            // The padding beyond the view lies outside the client's window.
+            clientLossyRects_.push_back(Rect{0, 0, image.viewWidth, image.viewHeight});
+        }
+    } else if(kind == 'P') {
+        Rect rect{image.x, image.y, image.width, image.height};
+        vector<Rect> rects;
+        if(lossy) {
+            // A part that keeps changing (a video) comes as the same patch
+            // again and again.
+            bool covered = false;
+            for(const Rect& old : clientLossyRects_) {
+                covered = covered || contains(old, rect);
+            }
+            if(covered) {
+                rects = clientLossyRects_;
+            } else {
+                for(const Rect& old : clientLossyRects_) {
+                    if(!contains(rect, old)) {
+                        rects.push_back(old);
+                    }
+                }
+                rects.push_back(rect);
+            }
+        } else {
+            for(const Rect& old : clientLossyRects_) {
+                for(const Rect& rest : subtractRect(old, rect)) {
+                    rects.push_back(rest);
+                }
+            }
+        }
+        // Many small pieces: keep their bounding rectangle, which may also
+        // cover parts that are not JPEG.
+        if(rects.size() > 16) {
+            Rect all = rects[0];
+            for(const Rect& r : rects) {
+                all = boundingRect(all, r);
+            }
+            rects = {all};
+        }
+        clientLossyRects_ = move(rects);
     }
 
     sentImages_.emplace_back(imgIdx, compressedImage_.frameIdx);
@@ -448,12 +542,211 @@ void ImageCompressor::sendCompressedImageNow(MCE,
         };
     }
 
+    bool autoMode = quality_ == AutoQuality;
+    if(autoMode && lossy && kind != 'U') {
+        lossySends_.push_back({imgIdx, now, image.length, image.quality});
+        if(lossySends_.size() > 8) {
+            lossySends_.erase(lossySends_.begin());
+        }
+    }
+
     httpRequest->sendResponse(
         200, image.mimeType, image.length, move(body), true, move(headers)
     );
 
     compressedImageUpdated_ = false;
+    if(autoMode && !clientLossyRects_.empty()) {
+        scheduleRefresh_(mce);
+    }
     pump_(mce);
+}
+
+void ImageCompressor::scheduleRefresh_(MCE) {
+    REQUIRE_API_THREAD();
+
+    weak_ptr<ImageCompressor> weakSelf = shared_from_this();
+    refreshTag_ = postDelayedTask(AutoRefreshDelay, [weakSelf]() {
+        REQUIRE_API_THREAD();
+        if(shared_ptr<ImageCompressor> self = weakSelf.lock()) {
+            self->refresh_(mce);
+        }
+    });
+}
+
+void ImageCompressor::refresh_(MCE) {
+    REQUIRE_API_THREAD();
+
+    if(
+        quality_ != AutoQuality ||
+        clientLossyRects_.empty() ||
+        fetchingStopped_ ||
+        !compressedImageData_
+    ) {
+        return;
+    }
+    if(compressionInProgress_ || imageUpdated_ || compressedImageUpdated_) {
+        // A newer frame is on its way; sending it schedules the next refresh.
+        return;
+    }
+    if(!startRefresh_(mce, false)) {
+        // The JPEG parts are still moving.
+        scheduleRefresh_(mce);
+    }
+}
+
+bool ImageCompressor::startRefresh_(MCE, bool onlyDuringMotion) {
+    REQUIRE_API_THREAD();
+    REQUIRE(!compressionInProgress_);
+
+    if(
+        quality_ != AutoQuality ||
+        clientLossyRects_.empty() ||
+        fetchingStopped_ ||
+        !compressedImageData_
+    ) {
+        return false;
+    }
+
+    size_t imageWidth = compressedImage_.width;
+    size_t imageHeight = compressedImage_.height;
+    optional<Rect> refreshRect;
+    if(optional<Rect> motion = motionRect_()) {
+        // Only the JPEG parts outside the moving part, one at a time, as a
+        // patch: a full image would send the moving part too.
+        if(!clientPatchOk_) {
+            return false;
+        }
+        for(const Rect& lossy : clientLossyRects_) {
+            for(const Rect& still : subtractRect(lossy, *motion)) {
+                if(!refreshRect || area(still) > area(*refreshRect)) {
+                    refreshRect = still;
+                }
+            }
+        }
+        if(!refreshRect) {
+            return false;
+        }
+    } else {
+        if(onlyDuringMotion) {
+            return false;
+        }
+        Rect all = clientLossyRects_[0];
+        for(const Rect& r : clientLossyRects_) {
+            all = boundingRect(all, r);
+        }
+        // A refresh of more than half the view goes out as a full image. So
+        // does one at the top left corner: IE5 does not show a patch at (0, 0),
+        // where it only moves to the front without changing its position.
+        bool asFullImage =
+            2 * area(all) > imageWidth * imageHeight ||
+            (all.x == 0 && all.y == 0);
+        if(!asFullImage) {
+            refreshRect = all;
+        }
+    }
+
+    // Send the frame the client shows again, with these JPEG parts as PNG.
+    compressionInProgress_ = true;
+    startCompression_(
+        mce,
+        compressedImageData_,
+        imageWidth,
+        imageHeight,
+        compressedImage_.viewWidth,
+        compressedImage_.viewHeight,
+        true,
+        refreshRect
+    );
+    return true;
+}
+
+optional<ImageCompressor::Rect> ImageCompressor::motionRect_() {
+    REQUIRE_API_THREAD();
+
+    steady_clock::time_point now = steady_clock::now();
+    recentChanges_.erase(
+        remove_if(
+            recentChanges_.begin(),
+            recentChanges_.end(),
+            [&](const pair<steady_clock::time_point, Rect>& change) {
+                return now - change.first >= AutoRefreshDelay;
+            }
+        ),
+        recentChanges_.end()
+    );
+    optional<Rect> ret;
+    for(const pair<steady_clock::time_point, Rect>& change : recentChanges_) {
+        ret = ret ? boundingRect(*ret, change.second) : change.second;
+    }
+    return ret;
+}
+
+void ImageCompressor::addAutoSample_(MCE, uint64_t shownImgIdx) {
+    REQUIRE_API_THREAD();
+
+    // The client asks for the next image as soon as it has shown the last
+    // one, so the time since sending it covers the transfer and decoding.
+    for(const LossySend& sent : lossySends_) {
+        if(sent.imgIdx == shownImgIdx) {
+            if(sent.quality == autoJPEGQuality_) {
+                double ms = std::chrono::duration<double, std::milli>(
+                    steady_clock::now() - sent.sendTime
+                ).count();
+                autoSamples_.emplace_back(ms, (double)sent.bytes);
+                if(autoSamples_.size() >= AutoCycleSamples) {
+                    adaptAutoQuality_(mce);
+                }
+            }
+            break;
+        }
+    }
+}
+
+void ImageCompressor::adaptAutoQuality_(MCE) {
+    REQUIRE_API_THREAD();
+
+    // Medians: a single image that takes long (a busy network or client) must
+    // not decide, because a quality step changes the time by only about 10%.
+    vector<double> msSamples;
+    vector<double> bytesSamples;
+    for(const pair<double, double>& sample : autoSamples_) {
+        msSamples.push_back(sample.first);
+        bytesSamples.push_back(sample.second);
+    }
+    autoSamples_.clear();
+    auto median = [](vector<double>& values) {
+        size_t mid = values.size() / 2;
+        nth_element(values.begin(), values.begin() + mid, values.end());
+        return values[mid];
+    };
+    double ms = median(msSamples);
+    double bytes = median(bytesSamples);
+
+    steady_clock::time_point now = steady_clock::now();
+    if(autoTrial_) {
+        AutoTrial trial = *autoTrial_;
+        autoTrial_.reset();
+        double bytesSaved = 1.0 - bytes / max(trial.bytes, 1.0);
+        double timeSaved = 1.0 - ms / max(trial.ms, 1.0);
+        if(bytesSaved <= 0.0 || timeSaved < bytesSaved * AutoTrialMinShare) {
+            // Smaller images did not arrive correspondingly sooner: the
+            // client's decoding, not the network, is the bottleneck.
+            autoJPEGQuality_ = trial.quality;
+            autoHoldUntil_ = now + AutoTrialHold;
+            return;
+        }
+    }
+
+    if(
+        ms > AutoSlowCycleMs &&
+        autoJPEGQuality_ > AutoMinJPEGQuality &&
+        now >= autoHoldUntil_
+    ) {
+        autoTrial_ = AutoTrial{autoJPEGQuality_, ms, bytes};
+        autoJPEGQuality_ -= AutoJPEGQualityStep;
+    } else if(ms < AutoFastCycleMs && autoJPEGQuality_ < AutoMaxJPEGQuality) {
+        autoJPEGQuality_ += AutoJPEGQualityStep;
+    }
 }
 
 void ImageCompressor::sendCompressedImageWait(MCE,
@@ -467,6 +760,11 @@ void ImageCompressor::sendCompressedImageWait(MCE,
     REQUIRE_API_THREAD();
 
     flush(mce);
+
+    clientPatchOk_ = patchOk;
+    if(quality_ == AutoQuality && !inputWait && shownImgIdx != 0) {
+        addAutoSample_(mce, shownImgIdx);
+    }
 
     // Waiting only makes sense if the client already has the most recent
     // image (for example, it may have been sent in response to a request that
@@ -680,12 +978,14 @@ void ImageCompressor::pump_(MCE) {
         return;
     }
 
+    // While a part of the view keeps changing, the JPEG parts outside of it
+    // become sharp before the next frame.
+    if(startRefresh_(mce, true)) {
+        return;
+    }
+
     compressionInProgress_ = true;
     imageUpdated_ = false;
-
-    int quality = quality_;
-    uint64_t frameIdx = ++frameCount_;
-    double captureMs = frameLog_ ? frameLog_->nowMs() : -1.0;
 
     vector<uint8_t> fetchedData;
     size_t imageWidth;
@@ -694,11 +994,56 @@ void ImageCompressor::pump_(MCE) {
     size_t viewHeight;
     tie(fetchedData, imageWidth, imageHeight, viewWidth, viewHeight) =
         fetchImage_(mce);
-    shared_ptr<const vector<uint8_t>> imageData =
-        make_shared<const vector<uint8_t>>(move(fetchedData));
+    startCompression_(
+        mce,
+        make_shared<const vector<uint8_t>>(move(fetchedData)),
+        imageWidth,
+        imageHeight,
+        viewWidth,
+        viewHeight,
+        false,
+        {}
+    );
+}
+
+void ImageCompressor::startCompression_(MCE,
+    shared_ptr<const vector<uint8_t>> imageData,
+    size_t imageWidth,
+    size_t imageHeight,
+    size_t viewWidth,
+    size_t viewHeight,
+    bool refresh,
+    optional<Rect> refreshRect
+) {
+    REQUIRE_API_THREAD();
+    REQUIRE(compressionInProgress_);
+
+    int quality = quality_;
+    bool autoMode = quality == AutoQuality;
+    int jpegQuality = quality;
+    bool motion = false;
+    if(!refresh) {
+        steady_clock::time_point now = steady_clock::now();
+        // A page that stood still in between ends the motion.
+        bool busy = firstUpdateTime_ - lastCaptureTime_ < AutoMotionGap;
+        if(!busy) {
+            framesSinceLargeChange_ = AutoMotionFrames;
+        }
+        motion =
+            (busy && framesSinceLargeChange_ < AutoMotionFrames) ||
+            now - lastScrollInputTime_ < AutoScrollMotionTime;
+        lastCaptureTime_ = now;
+    }
+    if(autoMode) {
+        jpegQuality = autoJPEGQuality_;
+    }
+
+    uint64_t frameIdx = ++frameCount_;
+    double captureMs = frameLog_ ? frameLog_->nowMs() : -1.0;
 
     // The patch of this frame is made against the previous frame, the one the
-    // client most likely shows by the time this one is sent.
+    // client most likely shows by the time this one is sent. A refresh sends
+    // the same pixels again, so its patch is the part the client shows as JPEG.
     // Only the views have to be the same size: when just a signal changes,
     // such as the mouse cursor while the page scrolls under it, the patch
     // brings the new signal.
@@ -712,7 +1057,7 @@ void ImageCompressor::pump_(MCE) {
     ) {
         baseData = compressedImageData_;
     }
-    if(qualityChanged_) {
+    if(qualityChanged_ && !refresh) {
         // Nothing in the view changed, so a patch would not show the new
         // quality.
         baseData.reset();
@@ -725,6 +1070,11 @@ void ImageCompressor::pump_(MCE) {
         self,
         pngCompressor,
         quality,
+        autoMode,
+        jpegQuality,
+        motion,
+        refresh,
+        refreshRect,
         frameIdx,
         captureMs,
         imageData,
@@ -736,60 +1086,121 @@ void ImageCompressor::pump_(MCE) {
         baseWidth,
         baseFrameIdx
     ]() {
-        steady_clock::time_point compressStart = steady_clock::now();
+        // A patch keeps the image size signals of the frame (width % 2, height
+        // % 3) and is larger than an unchanged image.
+        auto patchRect = [&](size_t x0, size_t y0, size_t x1, size_t y1) {
+            return signalRect(
+                x0, y0, x1, y1, imageWidth, imageHeight,
+                UnchangedMaxWidth + 1, UnchangedMaxHeight + 1,
+                (size_t)IframeSignalCount, (size_t)CursorSignalCount
+            );
+        };
+
+        steady_clock::time_point rectStart = steady_clock::now();
+        // The part that changed; without a base frame (the view size
+        // changed), all of it.
+        optional<Rect> change;
+        optional<Rect> rect;
+        if(refresh) {
+            // The part the client shows as JPEG may come from patches of
+            // frames with other signals, so it is fitted to this frame.
+            if(refreshRect) {
+                rect = patchRect(
+                    refreshRect->x, refreshRect->y,
+                    refreshRect->x + refreshRect->w,
+                    refreshRect->y + refreshRect->h
+                );
+            }
+        } else if(baseData) {
+            change = changedRect(
+                *imageData, imageWidth, imageHeight, *baseData, baseWidth,
+                viewWidth, viewHeight
+            );
+            // Nothing changed (only a signal): the smallest patch at the top
+            // left corner.
+            Rect c = change.value_or(Rect{0, 0, 0, 0});
+            rect = patchRect(c.x, c.y, c.x + c.w, c.y + c.h);
+            if(change) {
+                // The patch, a little larger, is what the client gets.
+                change = rect;
+            }
+        } else {
+            change = Rect{0, 0, imageWidth, imageHeight};
+        }
+        double rectMs = std::chrono::duration<double, std::milli>(
+            steady_clock::now() - rectStart
+        ).count();
+
+        // JPEG only for large changes in quick succession (automatic quality);
+        // a single change, such as a newly loaded page or a typed letter, stays
+        // sharp. Without a base frame, the change is not known.
+        bool large =
+            !refresh && baseData && rect &&
+            area(*rect) * AutoLargeChangeDiv >= imageWidth * imageHeight;
+        int frameQuality = quality;
+        if(autoMode) {
+            frameQuality = motion && large ? jpegQuality : 101;
+        }
+
+        // A patch of more than half the view goes out as a full image, except
+        // a JPEG patch in the automatic quality: the rest of the view, which
+        // stays the same, keeps its picture (for example the text around a
+        // video), and the client sends no full image.
+        bool lossyAuto = autoMode && frameQuality != 101;
+        if(
+            !refresh && rect &&
+            2 * area(*rect) > imageWidth * imageHeight &&
+            !(lossyAuto && area(*rect) < imageWidth * imageHeight)
+        ) {
+            rect.reset();
+        }
 
         auto compress = [&](size_t x, size_t y, size_t w, size_t h) {
             const uint8_t* start = imageData->data() + 4 * (y * imageWidth + x);
-            if(quality == 101) {
+            if(frameQuality == 101) {
                 return compressPNG_(start, w, h, imageWidth, pngCompressor);
             } else {
-                return compressJPEG_(start, w, h, imageWidth, quality);
+                return compressJPEG_(start, w, h, imageWidth, frameQuality);
             }
         };
 
+        steady_clock::time_point compressStart = steady_clock::now();
         CompressedImage compressedImage = compress(0, 0, imageWidth, imageHeight);
         compressedImage.frameIdx = frameIdx;
-        compressedImage.quality = quality;
+        compressedImage.quality = frameQuality;
         compressedImage.width = imageWidth;
         compressedImage.height = imageHeight;
         compressedImage.viewWidth = viewWidth;
         compressedImage.viewHeight = viewHeight;
         compressedImage.captureMs = captureMs;
+        compressedImage.largeChange = large;
+        compressedImage.changeRect = change;
         compressedImage.compressMs = std::chrono::duration<double, std::milli>(
             steady_clock::now() - compressStart
         ).count();
 
-        if(baseData) {
+        if(baseData && rect) {
             steady_clock::time_point patchStart = steady_clock::now();
-            optional<tuple<size_t, size_t, size_t, size_t>> rect = changedRect(
-                *imageData, imageWidth, imageHeight, *baseData, baseWidth,
-                viewWidth, viewHeight,
-                UnchangedMaxWidth + 1, UnchangedMaxHeight + 1,
-                (size_t)IframeSignalCount, (size_t)CursorSignalCount
+            shared_ptr<CompressedImage> patch = make_shared<CompressedImage>(
+                compress(rect->x, rect->y, rect->w, rect->h)
             );
-            if(rect) {
-                size_t x, y, w, h;
-                tie(x, y, w, h) = *rect;
-                shared_ptr<CompressedImage> patch =
-                    make_shared<CompressedImage>(compress(x, y, w, h));
-                patch->frameIdx = frameIdx;
-                patch->quality = quality;
-                patch->width = w;
-                patch->height = h;
-                patch->captureMs = captureMs;
-                patch->compressMs = std::chrono::duration<double, std::milli>(
-                    steady_clock::now() - patchStart
-                ).count();
-                patch->x = x;
-                patch->y = y;
-                patch->baseFrameIdx = baseFrameIdx;
-                compressedImage.patch = patch;
-            }
+            patch->frameIdx = frameIdx;
+            patch->quality = frameQuality;
+            patch->width = rect->w;
+            patch->height = rect->h;
+            patch->captureMs = captureMs;
+            patch->compressMs = rectMs + std::chrono::duration<double, std::milli>(
+                steady_clock::now() - patchStart
+            ).count();
+            patch->x = rect->x;
+            patch->y = rect->y;
+            patch->baseFrameIdx = baseFrameIdx;
+            compressedImage.patch = patch;
         }
 
         postTask(
             self, &ImageCompressor::compressTaskDone_,
-            mce, compressedImage, imageData
+            mce, compressedImage, imageData, refresh
         );
     };
 
@@ -804,13 +1215,28 @@ void ImageCompressor::pump_(MCE) {
 
 void ImageCompressor::compressTaskDone_(MCE,
     CompressedImage compressedImage,
-    shared_ptr<const vector<uint8_t>> imageData
+    shared_ptr<const vector<uint8_t>> imageData,
+    bool refresh
 ) {
     REQUIRE_API_THREAD();
     REQUIRE(compressionInProgress_);
 
     compressionInProgress_ = false;
     compressedImageUpdated_ = true;
+    // A refresh shows no change of the page, so it neither starts nor ends
+    // the motion.
+    if(!refresh) {
+        if(compressedImage.largeChange) {
+            framesSinceLargeChange_ = 0;
+        } else if(framesSinceLargeChange_ < AutoMotionFrames) {
+            ++framesSinceLargeChange_;
+        }
+        if(quality_ == AutoQuality && compressedImage.changeRect) {
+            recentChanges_.emplace_back(lastCaptureTime_, *compressedImage.changeRect);
+            // (drops the changes that are too old)
+            motionRect_();
+        }
+    }
     compressedImage_ = compressedImage;
     compressedImageData_ = imageData;
 

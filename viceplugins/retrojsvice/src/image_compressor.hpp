@@ -48,6 +48,10 @@ public:
     );
     ~ImageCompressor();
 
+    struct Rect {
+        size_t x, y, w, h;
+    };
+
     // A compressed image ready to be sent, with its metadata.
     struct CompressedImage {
         string mimeType;
@@ -74,6 +78,15 @@ public:
         size_t y = 0;
         uint64_t baseFrameIdx = 0;
 
+        // Whether a large part of the view changed from the previous frame
+        // (automatic quality).
+        bool largeChange = false;
+
+        // For frames taken from the program: the part of the image that
+        // changed from the previous frame (all of it if that is not known),
+        // empty if nothing changed (automatic quality).
+        optional<Rect> changeRect;
+
         // For full images: the part that changed since the previous frame, if
         // it is small enough to be worth sending on its own.
         shared_ptr<CompressedImage> patch;
@@ -84,6 +97,10 @@ public:
     void setQuality(MCE, int quality);
 
     void updateNotify(MCE);
+
+    // To be called for each wheel event: the user scrolls, so a large change
+    // that follows soon is motion (automatic quality).
+    void scrollInput();
 
     // Send the most recent compressed image immediately. imgIdx is the index
     // of the request and shownImgIdx the index of the request whose image the
@@ -131,6 +148,54 @@ public:
     static constexpr steady_clock::duration InputWaitTimeout =
         std::chrono::milliseconds(100);
 
+    // Quality value of the automatic mode: PNG, except while a large part of
+    // the view keeps changing (scrolling, video); such frames are sent as JPEG,
+    // as a patch if some of the view stays the same, so that the rest keeps
+    // its picture. The parts the client shows as JPEG are sent again as PNG
+    // once they have been still for AutoRefreshDelay: all of them once the
+    // whole view is still, and while a part keeps changing, those outside of
+    // it, as patches (for example the text around a video after a full JPEG
+    // image). The JPEG quality is lowered
+    // while the client needs long for each JPEG image and smaller images
+    // arrive sooner, which shows that the network is the bottleneck (not
+    // decoding on the client).
+    static constexpr int AutoQuality = 102;
+    // A large change counts as motion if one of the last AutoMotionFrames
+    // frames was a large change too (small changes in between, such as a
+    // scrollbar that Chromium paints in a frame of its own, do not end it) and
+    // the page changed again less than AutoMotionGap after each of these frames
+    // was taken (the time between frames is no measure: on a slow link, frames
+    // are taken only as fast as the client fetches them). It also counts as
+    // motion less than AutoScrollMotionTime after a wheel event (see
+    // scrollInput), so that scrolling is JPEG from its first frame on.
+    static constexpr int AutoMotionFrames = 3;
+    static constexpr steady_clock::duration AutoMotionGap =
+        std::chrono::milliseconds(300);
+    static constexpr steady_clock::duration AutoScrollMotionTime =
+        std::chrono::milliseconds(500);
+    // Long enough that a short pause between turns of the mouse wheel does
+    // not cost a PNG image of the whole view.
+    static constexpr steady_clock::duration AutoRefreshDelay =
+        std::chrono::milliseconds(700);
+    // A change is large if it covers at least 1/AutoLargeChangeDiv of the view.
+    static constexpr size_t AutoLargeChangeDiv = 8;
+    static constexpr int AutoMinJPEGQuality = 30;
+    static constexpr int AutoMaxJPEGQuality = 80;
+    static constexpr int AutoJPEGQualityStep = 10;
+    // Time from sending a JPEG image until the client asks for the next one:
+    // above AutoSlowCycleMs in the median of AutoCycleSamples images, a lower
+    // quality is tried; it is kept if at least AutoTrialMinShare of the bytes
+    // it saves shows as time saved (the network is a large part of the time;
+    // each image also costs a fixed time, so the time cannot drop as much as
+    // the bytes), else the old quality returns for AutoTrialHold. Below
+    // AutoFastCycleMs, the quality goes up again.
+    static constexpr double AutoSlowCycleMs = 100.0;
+    static constexpr double AutoFastCycleMs = 80.0;
+    static constexpr double AutoTrialMinShare = 0.5;
+    static constexpr size_t AutoCycleSamples = 8;
+    static constexpr steady_clock::duration AutoTrialHold =
+        std::chrono::seconds(30);
+
     // Make sure that the compressor will never call onImageCompressorFetchImage
     // again (effectively stopping the compressor from starting to compress new
     // images).
@@ -168,9 +233,31 @@ private:
     CompressedImage unchangedImage_(const CompressedImage& current);
 
     void pump_(MCE);
+    // refresh: send the frame the client shows again (automatic quality), as
+    // a patch of refreshRect, or as a full image if it is empty.
+    void startCompression_(MCE,
+        shared_ptr<const vector<uint8_t>> imageData,
+        size_t imageWidth,
+        size_t imageHeight,
+        size_t viewWidth,
+        size_t viewHeight,
+        bool refresh,
+        optional<Rect> refreshRect
+    );
+    void scheduleRefresh_(MCE);
+    void refresh_(MCE);
+    // Starts sending parts the client shows as JPEG again as PNG, if any are
+    // due: during motion those outside the moving part, otherwise (unless
+    // onlyDuringMotion is set) all of them. Returns whether it started.
+    bool startRefresh_(MCE, bool onlyDuringMotion);
+    // The part of the image that changed within AutoRefreshDelay, if any.
+    optional<Rect> motionRect_();
+    void addAutoSample_(MCE, uint64_t shownImgIdx);
+    void adaptAutoQuality_(MCE);
     void compressTaskDone_(MCE,
         CompressedImage compressedImage,
-        shared_ptr<const vector<uint8_t>> imageData
+        shared_ptr<const vector<uint8_t>> imageData,
+        bool refresh
     );
 
     weak_ptr<ImageCompressorEventHandler> eventHandler_;
@@ -202,6 +289,43 @@ private:
     // (request index, frame index) of the most recent responses, oldest
     // first.
     vector<pair<uint64_t, uint64_t>> sentImages_;
+
+    // Automatic quality (quality_ == AutoQuality).
+    // The parts of the picture the client shows that came as JPEG.
+    vector<Rect> clientLossyRects_;
+    // Whether the client took patches in its last request.
+    bool clientPatchOk_;
+    // The parts that changed in the recent frames, with the time each frame
+    // was taken.
+    vector<pair<steady_clock::time_point, Rect>> recentChanges_;
+    steady_clock::time_point lastCaptureTime_;
+    steady_clock::time_point lastScrollInputTime_;
+    // The first change of the view after lastCaptureTime_.
+    steady_clock::time_point firstUpdateTime_;
+    // Frames compressed since the last one with a large change.
+    int framesSinceLargeChange_;
+    shared_ptr<DelayedTaskTag> refreshTag_;
+    int autoJPEGQuality_;
+    // The last JPEG images sent in the automatic mode.
+    struct LossySend {
+        uint64_t imgIdx;
+        steady_clock::time_point sendTime;
+        uint64_t bytes;
+        int quality;
+    };
+    vector<LossySend> lossySends_;
+    // Time until the next request (ms) and size of JPEG images at the
+    // current quality.
+    vector<pair<double, double>> autoSamples_;
+    // A lower quality on trial: the previous quality, its average time until
+    // the next request (ms) and its average size.
+    struct AutoTrial {
+        int quality;
+        double ms;
+        double bytes;
+    };
+    optional<AutoTrial> autoTrial_;
+    steady_clock::time_point autoHoldUntil_;
     steady_clock::time_point lastFullImageTime_;
     // Set by setQuality: the next frame, the first with the new quality, gets
     // no patch, so that the client shows the new quality at once.

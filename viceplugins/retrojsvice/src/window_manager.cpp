@@ -33,7 +33,9 @@ WindowManager::WindowManager(CKey,
     int pngThreads
 ) {
     REQUIRE_API_THREAD();
-    REQUIRE(defaultQuality >= 10 && defaultQuality <= 101);
+    REQUIRE(
+        defaultQuality >= 10 && defaultQuality <= ImageCompressor::AutoQuality
+    );
 
     eventHandler_ = eventHandler;
     closed_ = false;

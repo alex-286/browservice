@@ -49,6 +49,20 @@ and the [original releases page](https://github.com/ttalvitie/browservice/releas
   use one thread: before, they were cut into 4 strips, which made them slower and larger. On a
   16-core server, compressing a PNG frame of a scrolling page takes 2.5 instead of 6.3 ms at
   1920x1080 and 1.0 instead of 1.8 ms at 800x600, and a blinking cursor needs half the bytes.
+- New image quality "AUT" (automatic) in the quality selector, also as
+  `--vice-opt-default-quality=auto`; the default stays PNG. AUT sends PNG images, but while
+  large parts of the view keep changing, such as while scrolling, it sends JPEG images (when
+  scrolling with the mouse wheel, from the first image on), and 0.7 seconds after the view
+  stands still it sends the parts shown as JPEG once more as PNG, so the picture is then as
+  sharp as with PNG. While a video or another animation keeps moving, AUT sends only the moving
+  part as JPEG, even if it is larger than half the view, and the parts beside it that were sent
+  as JPEG before turn sharp after 0.7 seconds as well. On an 800x600 view, 33 seconds of a
+  640x400 video take 34 instead of 79 MB (a 360x240 one 13 instead of 22 MB), and the rest of the
+  page stays sharp. Typing and other small changes stay PNG. The JPEG
+  quality starts at 80 and goes down step by step to 30 while the client needs long for each
+  image and smaller images do arrive sooner, which shows that the network, not the client, is
+  the bottleneck. With 4 Mbit/s, scrolling a text page shows 8.2 instead of 2.3 images per
+  second (PNG) or 4.0 (JPEG 80).
 
 ## 0.9.13.3 (2026-12-15)
 

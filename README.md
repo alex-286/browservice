@@ -114,7 +114,7 @@ The current features of Browservice include the following:
 - File uploads
 - Text search within the current page
 - Bookmarks
-- Image compression quality selectable on the fly (JPEG compression levels or PNG)
+- Image compression quality selectable on the fly (JPEG compression levels, PNG, or AUT: PNG, but JPEG while large parts of the view keep changing, such as while scrolling, with the picture made sharp again once it stands still)
 - Native Back/Forward/Refresh buttons on the client forwarded to the browser
 - Custom multithreaded implementation of PNG compression (standalone library; you just need `png.hpp` and `png.cpp` from directory `viceplugins/retrojsvice/src`)
 - Page zooming (using the `--initial-zoom` command line option and hotkeys Ctrl+K/J/M for zoom in/out/reset)

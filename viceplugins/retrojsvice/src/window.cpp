@@ -23,9 +23,13 @@ Window::Window(CKey,
 ) {
     REQUIRE_API_THREAD();
     REQUIRE(handle);
-    REQUIRE(initialQuality >= 10 && initialQuality <= 101);
+    REQUIRE(
+        initialQuality >= 10 &&
+        initialQuality <= ImageCompressor::AutoQuality
+    );
 
-    if(!allowPNG && initialQuality == 101) {
+    // The automatic quality sends PNG images too.
+    if(!allowPNG && initialQuality >= 101) {
         initialQuality = 100;
     }
 
@@ -336,6 +340,7 @@ optional<pair<vector<string>, size_t>> Window::qualitySelectorQuery() {
     }
     if(allowPNG_) {
         labels.push_back("PNG");
+        labels.push_back("AUT");
     }
     return pair<vector<string>, size_t>(
         move(labels), (size_t)(imageCompressor_->quality() - 10)
@@ -348,7 +353,7 @@ void Window::qualityChanged(size_t qualityIdx) {
 
     int quality = (int)qualityIdx + 10;
     REQUIRE(quality >= 10);
-    REQUIRE(quality <= (allowPNG_ ? 101 : 100));
+    REQUIRE(quality <= (allowPNG_ ? ImageCompressor::AutoQuality : 100));
 
     postTask([quality, imageCompressor{imageCompressor_}]() {
         imageCompressor->setQuality(mce, quality);
@@ -631,6 +636,7 @@ bool Window::handleTokenizedEvent_(MCE,
         int y = args[1];
         int delta = args[2];
         delta = max(-180, min(180, delta));
+        imageCompressor_->scrollInput();
         eventHandler_->onWindowMouseWheel(handle_, x, y, delta);
         return true;
     }

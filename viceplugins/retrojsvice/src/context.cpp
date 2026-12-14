@@ -219,6 +219,8 @@ variant<shared_ptr<Context>, string> Context::init(
             }
             if(lowValue == "png") {
                 defaultQuality = 101;
+            } else if(lowValue == "auto") {
+                defaultQuality = ImageCompressor::AutoQuality;
             } else {
                 optional<int> parsed = parseString<int>(value);
                 if(!parsed.has_value() || *parsed < 10 || *parsed > 100) {
@@ -623,7 +625,9 @@ vector<tuple<string, string, string, string>> Context::getOptionDocs() {
     ret.emplace_back(
         "default-quality",
         "QUALITY",
-        "initial image quality for each window (10..100 or PNG)",
+        "initial image quality for each window (10..100, PNG or AUTO; "
+        "AUTO sends PNG, but JPEG while large parts of the view keep "
+        "changing, and the JPEG parts again as PNG once the view is still)",
         "default: PNG"
     );
     ret.emplace_back(
