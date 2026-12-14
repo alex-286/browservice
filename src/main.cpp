@@ -144,6 +144,12 @@ public:
         // FedCM, sites fall back to their pop-up or redirect sign-in.
         addToFeatureList(commandLine, "disable-features", "FedCm");
 
+        // Every animation frame is an image for the client, which old computers and slow links
+        // pay for; pages that honor prefers-reduced-motion skip decorative animations.
+        if(globals->config->reducedMotion) {
+            commandLine->AppendSwitch("force-prefers-reduced-motion");
+        }
+
         for(const pair<string, optional<string>>& arg : globals->config->chromiumArgs) {
             if(arg.second && isFeatureListSwitch(arg.first)) {
                 addToFeatureList(commandLine, arg.first, *arg.second);

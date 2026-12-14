@@ -17,7 +17,8 @@
     CONF_FOREACH_OPT_ITEM(initialZoom) \
     CONF_FOREACH_OPT_ITEM(browserFontRenderMode) \
     CONF_FOREACH_OPT_ITEM(certificateCheckExceptions) \
-    CONF_FOREACH_OPT_ITEM(showControlBar)
+    CONF_FOREACH_OPT_ITEM(showControlBar) \
+    CONF_FOREACH_OPT_ITEM(reducedMotion)
 
 CONF_DEF_OPT_INFO(vicePlugin) {
     const char* name = "vice-plugin";
@@ -278,6 +279,20 @@ CONF_DEF_OPT_INFO(showControlBar) {
     string desc() {
         return
             "controls whether or not the control bar is shown (disabling is useful with e.g. kiosk software)";
+    }
+    bool defaultVal() {
+        return true;
+    }
+};
+
+CONF_DEF_OPT_INFO(reducedMotion) {
+    const char* name = "reduced-motion";
+    const char* valSpec = "YES/NO";
+    string desc() {
+        return
+            "if enabled, web pages are told that the user prefers reduced motion (CSS media "
+            "feature prefers-reduced-motion); pages that honor it animate less, so fewer frames "
+            "are sent to the client";
     }
     bool defaultVal() {
         return true;

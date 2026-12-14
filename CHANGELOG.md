@@ -38,6 +38,11 @@ and the [original releases page](https://github.com/ttalvitie/browservice/releas
   of returning at once with no change and leaving the picture to the next request. This matters
   on slow connections: with 50 ms of extra network delay, a typed letter shows after about 60
   instead of 100 ms.
+- Web pages are now told that the user prefers reduced motion (the CSS media feature
+  `prefers-reduced-motion`), so pages that honor it skip decorative animations, and fewer images
+  have to be sent. On ebay.de the data sent dropped from 350 to 4 kB/s, on stripe.com from 926 to
+  51 kB/s; most of the other pages tried did not animate anyway. On such pages, carousels may
+  no longer turn by themselves. The new option `--reduced-motion=no` turns this off.
 
 ## 0.9.13.3 (2026-12-15)
 

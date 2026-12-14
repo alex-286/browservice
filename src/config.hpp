@@ -42,6 +42,7 @@ public:
     const BrowserFontRenderMode browserFontRenderMode;
     const set<string> certificateCheckExceptions;
     const bool showControlBar;
+    const bool reducedMotion;
 };
 
 }

@@ -121,6 +121,7 @@ The current features of Browservice include the following:
 - Customizing font render parameters (antialiasing, subpixel rendering) for the browser view using the `--browser-font-render-mode` command line option
 - SSL/TLS certificate checking exceptions using the `--certificate-check-exceptions` command line option
 - Hiding the control bar for kiosk mode software by setting `--show-control-bar=no`
+- Fewer animations: web pages are told that the user prefers reduced motion, so pages that honor it skip decorative animations and fewer images are sent to the client (on by default; `--reduced-motion=no` turns it off)
 
 The following features are currently missing but could be implemented in future versions:
 
