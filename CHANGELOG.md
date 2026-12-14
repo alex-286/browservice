@@ -4,6 +4,16 @@ Changes in the [alex-286 fork](https://github.com/alex-286/browservice) of Brows
 releases of the original project up to 0.9.12.2, see the News section of the [README](README.md)
 and the [original releases page](https://github.com/ttalvitie/browservice/releases).
 
+## Unreleased
+
+### Fixes
+
+- Browservice no longer crashes on sites that offer "Sign in with Google" through the browser's
+  own sign-in prompt (FedCM), such as cnn.com and booking.com. When the user was not signed in to
+  Google, Chromium wanted to show a failure message there and crashed the whole server, closing
+  all windows; it happened mostly when two windows loaded such a site at the same time. FedCM is
+  now turned off, so these sites use their normal sign-in pop-up or page instead.
+
 ## 0.9.13.2 (2026-12-12)
 
 A bug-fix release for old and small browsers, with the same CEF 158 as 0.9.13.0. The patched

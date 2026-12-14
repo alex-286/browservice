@@ -137,6 +137,13 @@ public:
         // OnDeviceModelPerformanceClass). --chromium-args can override this.
         commandLine->AppendSwitchWithValue("optimization-guide-performance-class", "8");
 
+        // Turn off FedCM, the browser's own "Sign in with Google" prompt. When a site uses it
+        // (cnn.com, nytimes.com, booking.com) and the user is not signed in to the provider,
+        // Chromium 158 shows a failure dialog in IdentityDialogController::TrySetAccountView, which
+        // dereferences a null pointer under CEF and crashes the whole browser process. Without
+        // FedCM, sites fall back to their pop-up or redirect sign-in.
+        addToFeatureList(commandLine, "disable-features", "FedCm");
+
         for(const pair<string, optional<string>>& arg : globals->config->chromiumArgs) {
             if(arg.second && isFeatureListSwitch(arg.first)) {
                 addToFeatureList(commandLine, arg.first, *arg.second);
