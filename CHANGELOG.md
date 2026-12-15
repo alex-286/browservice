@@ -75,6 +75,12 @@ and the [original releases page](https://github.com/ttalvitie/browservice/releas
 
 ### Fixes
 
+- On phones and tablets, swiping on the view now scrolls the page: the part of the page under the
+  finger moves with it, as with a mouse wheel. Before, touch screens sent nothing for a swipe, so
+  the only way to scroll was dragging the page's narrow scroll bar, which the phone's own scroll
+  bar could cover. Taps stay clicks; swipes with two fingers, on the bar below the view, or while
+  the page is zoomed in on the phone move the phone's view as before. Swipes scroll up and down
+  only.
 - Unencrypted (http://) pages of sites whose https:// version has an invalid certificate, such as
   many old hobby sites, no longer fail with "ERR_BLOCKED_BY_CLIENT". Chromium tries such pages over
   https:// first; when that failed, it wanted to ask the user before going back to http://, but
