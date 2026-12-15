@@ -98,4 +98,8 @@ optional<string> readSignedDataURL(string dataURL, string signKey) {
     }
 }
 
+string createHTMLDataURL(string html) {
+    return "data:text/html;charset=utf-8;base64," + urlBase64Encode(html);
+}
+
 }

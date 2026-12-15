@@ -16,4 +16,7 @@ string createSignedDataURL(string data, string signKey);
 // key, otherwise returns empty
 optional<string> readSignedDataURL(string dataURL, string signKey);
 
+// Returns a data URL of the given HTML page (UTF-8).
+string createHTMLDataURL(string html);
+
 }

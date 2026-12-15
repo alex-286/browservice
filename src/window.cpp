@@ -49,8 +49,7 @@ const double MinZoomLevel = zoomFactorToZoomLevel(MinZoomFactor);
 const double MaxZoomLevel = zoomFactorToZoomLevel(MaxZoomFactor);
 constexpr double ZoomLevelEpsilon = 1e-6;
 
-optional<string> extractDomainFromHTTPSURL(string url) {
-    string prefix = "https://";
+optional<string> extractDomainFromURL(string url, string prefix) {
     if(url.size() <= prefix.size() || url.substr(0, prefix.size()) != prefix) {
         return optional<string>();
     }
@@ -64,6 +63,48 @@ optional<string> extractDomainFromHTTPSURL(string url) {
     } else {
         return domain;
     }
+}
+
+optional<string> extractDomainFromHTTPSURL(string url) {
+    return extractDomainFromURL(move(url), "https://");
+}
+
+// Chromium first tries http:// pages over https:// and goes back to http:// if that fails. When
+// it fails because of an invalid certificate, the domain is added to domainsWithInvalidHTTPS, and
+// http:// pages of it show a warning page (with a link to load the page anyway) until the user
+// follows that link, which adds the domain to domainsAllowedOverHTTP. Both last until restart and
+// are shared by all windows (only used in the UI thread).
+set<string> domainsWithInvalidHTTPS;
+set<string> domainsAllowedOverHTTP;
+
+string randomHex(size_t length) {
+    random_device rngDev;
+    uniform_int_distribution<int> dist(0, 15);
+    string hex;
+    for(size_t i = 0; i < length; ++i) {
+        hex.push_back("0123456789abcdef"[dist(rngDev)]);
+    }
+    return hex;
+}
+
+string insecureWarningPageHTML(string url, string domain) {
+    string d = htmlEscapeString(domain);
+    return
+        "<!DOCTYPE html>\n<html lang=\"en\"><head><meta charset=\"UTF-8\">"
+        "<title>Not secure: " + d + "</title><!-- " + randomHex(32) + " --></head>\n"
+        "<body style=\"font-family:sans-serif;margin:24px;max-width:720px;\">\n"
+        "<h2>No secure connection to " + d + "</h2>\n"
+        "<p>Browservice first tried to load this page encrypted (https), "
+        "but the certificate of the site is not valid.</p>\n"
+        "<p>The page can still be loaded unencrypted (http). Then anyone on the network between "
+        "this Browservice server and the site can read and change the page, what you send to it "
+        "(such as passwords) and the files you download from it. Old sites often have a broken "
+        "certificate, but it can also mean that someone blocks the secure connection on "
+        "purpose.</p>\n"
+        "<p><a href=\"" + htmlEscapeString(url) + "\">Load the page unencrypted anyway</a></p>\n"
+        "<p style=\"color:#555;\">After that, " + d + " can load unencrypted until Browservice "
+        "restarts.</p>\n"
+        "</body></html>\n";
 }
 }
 
@@ -317,6 +358,18 @@ public:
 
         if(
             errorCode == ERR_ABORTED &&
+            insecureWarningPendingURL_ &&
+            *insecureWarningPendingURL_ == string(failedURL)
+        ) {
+            string url = *insecureWarningPendingURL_;
+            insecureWarningPendingURL_.reset();
+            optional<string> domain = extractDomainFromURL(url, "http://");
+            REQUIRE(domain.has_value());
+            insecureWarningTargetURL_ = url;
+            insecureWarningPageURL_ = createHTMLDataURL(insecureWarningPageHTML(url, *domain));
+            frame->LoadURL(insecureWarningPageURL_);
+        } else if(
+            errorCode == ERR_ABORTED &&
             lastCertificateErrorURL_ &&
             *lastCertificateErrorURL_ == string(failedURL)
         ) {
@@ -356,6 +409,8 @@ public:
             window_->rootWidget_->controlBar()->setAddress(*errorURL1);
         } else if(errorURL2) {
             window_->rootWidget_->controlBar()->setAddress(*errorURL2);
+        } else if(!insecureWarningPageURL_.empty() && string(url) == insecureWarningPageURL_) {
+            window_->rootWidget_->controlBar()->setAddress(insecureWarningTargetURL_);
         } else {
             window_->rootWidget_->controlBar()->setAddress(url);
         }
@@ -377,6 +432,14 @@ public:
         ) {
             // Do not show error message data URLs as titles
             title = "Error";
+            bookmarkTitle = "";
+        }
+        if(
+            !insecureWarningPageURL_.empty() &&
+            string(browser->GetMainFrame()->GetURL()) == insecureWarningPageURL_
+        ) {
+            // A bookmark of the warning page gets the address of the page it warns about,
+            // so do not give it the warning's title
             bookmarkTitle = "";
         }
 
@@ -438,9 +501,51 @@ public:
     ) override {
         BROWSER_EVENT_HANDLER_CHECKS();
 
-        // Block local file requests (OnLoadError redirects to error message) if blocking enabled
         REQUIRE(request);
-        return globals->config->blockFileScheme && isLocalFileRequestURL(request->GetURL());
+        string url = request->GetURL();
+
+        // Block local file requests (OnLoadError redirects to error message) if blocking enabled
+        if(globals->config->blockFileScheme && isLocalFileRequestURL(url)) {
+            return true;
+        }
+
+        // Stop unencrypted pages of domains with an invalid certificate (OnLoadError shows the
+        // warning page instead), unless the user followed the link on the warning page
+        if(window_->state_ == Open && frame->IsMain()) {
+            insecureWarningPendingURL_.reset();
+            optional<string> domain = extractDomainFromURL(url, "http://");
+            if(domain.has_value() && !domainsAllowedOverHTTP.count(*domain)) {
+                if(
+                    lastCertificateErrorURL_ &&
+                    extractDomainFromHTTPSURL(*lastCertificateErrorURL_) == domain
+                ) {
+                    domainsWithInvalidHTTPS.insert(*domain);
+                }
+                if(domainsWithInvalidHTTPS.count(*domain)) {
+                    if(
+                        userGesture &&
+                        !insecureWarningPageURL_.empty() &&
+                        string(frame->GetURL()) == insecureWarningPageURL_ &&
+                        url == insecureWarningTargetURL_
+                    ) {
+                        INFO_LOG(
+                            "Allowing unencrypted pages of domain '", *domain,
+                            "' (which has an invalid certificate) by the user's choice until restart"
+                        );
+                        domainsAllowedOverHTTP.insert(*domain);
+                    } else {
+                        INFO_LOG(
+                            "Domain '", *domain, "' has an invalid certificate, "
+                            "showing a warning before loading its unencrypted page"
+                        );
+                        insecureWarningPendingURL_ = url;
+                        return true;
+                    }
+                }
+            }
+        }
+
+        return false;
     }
 
     virtual bool OnCertificateError(
@@ -585,6 +690,12 @@ private:
 
     int lastFindID_;
     optional<string> lastCertificateErrorURL_;
+    // The unencrypted page stopped by OnBeforeBrowse, for which OnLoadError shows the warning page
+    optional<string> insecureWarningPendingURL_;
+    // The data URL of the last warning page shown in this window (unique by a random comment),
+    // and the URL of the unencrypted page it warns about
+    string insecureWarningPageURL_;
+    string insecureWarningTargetURL_;
     string certificateErrorPageSignKey_;
     string fileSchemeBlockedPageSignKey_;
 

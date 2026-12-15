@@ -144,6 +144,13 @@ public:
         // FedCM, sites fall back to their pop-up or redirect sign-in.
         addToFeatureList(commandLine, "disable-features", "FedCm");
 
+        // Turn off HTTPS-First balanced mode. Chromium still tries http:// pages over https://
+        // first, but when that fails, this mode stops the page to ask the user, and CEF cannot
+        // show that question: the page just fails with ERR_BLOCKED_BY_CLIENT. Instead, Browservice
+        // shows its own warning page when the https:// attempt failed because of an invalid
+        // certificate (see Window::Client::OnBeforeBrowse).
+        addToFeatureList(commandLine, "disable-features", "HttpsFirstBalancedMode");
+
         // Every animation frame is an image for the client, which old computers and slow links
         // pay for; pages that honor prefers-reduced-motion skip decorative animations.
         if(globals->config->reducedMotion) {

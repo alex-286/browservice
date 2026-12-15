@@ -73,6 +73,17 @@ and the [original releases page](https://github.com/ttalvitie/browservice/releas
   `--vice-opt-default-quality`; from such a value an arrow goes to the next multiple of 10.
   Holding an arrow now steps 5 instead of 20 times per second.
 
+### Fixes
+
+- Unencrypted (http://) pages of sites whose https:// version has an invalid certificate, such as
+  many old hobby sites, no longer fail with "ERR_BLOCKED_BY_CLIENT". Chromium tries such pages over
+  https:// first; when that failed, it wanted to ask the user before going back to http://, but
+  Browservice could not show that question, so the page was blocked. Browservice now shows its own
+  warning page instead: it explains that the page would load unencrypted, so that others on the
+  network between the server and the site could read and change it, and has a link to load it
+  anyway. After the link, the site loads unencrypted until Browservice restarts. Unencrypted pages
+  of other sites load as before, marked by the crossed-out padlock in the address bar.
+
 ## 0.9.13.3 (2026-12-15)
 
 A bug-fix release with the same CEF 158 as 0.9.13.0. The patched CEF tarballs are not attached
