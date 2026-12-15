@@ -402,6 +402,12 @@ Google implements sign-in restrictions that make it difficult to sign in using C
 
 Note that this workaround may stop working at any time if Google changes something.
 
+### YouTube videos stop after seeking
+
+On YouTube, a video plays normally at first, but after a jump to another point by clicking the progress bar, it often stops loading and then shows "Something went wrong. Refresh or try again later." This is not caused by the client browser: YouTube stops sending the video after the jump, apparently because its check against automated browsers rejects the embedded Chromium. As of December 15, 2026, this happens with this fork (Chromium 158) and with the original release 0.9.12.2 (Chromium 144), and the same was reported for another Chromium-based browser ([Helium issue #3173](https://github.com/imputnet/helium/issues/3173)); the cause is not known yet.
+
+Workaround: instead of jumping inside the video, open it directly at the wanted point by adding `&t=` and the time in seconds to the address, for example `https://www.youtube.com/watch?v=VIDEO&t=2212s` to start at 36:52.
+
 ## Vice plugin API
 
 Starting from release 0.9.2.0, Browservice consists of two parts: the main Browservice program, which manages the web browser using CEF, and the Retrojsvice plugin, which serves the browser GUI to the clients (historical browsers) over HTTP. These two parts communicate using the vice plugin C API, which is documented in the header file [vice_plugin_api.h](vice_plugin_api.h). Both of these parts can be reused independently. By replacing the vice plugin, the way the Browservice web browser is accessed can be changed; for example, servers for native clients for historical operating systems could be implemented as vice plugins. The Retrojsvice plugin could be used to show the GUI of any program that has support for vice plugins. In Browservice, the vice plugin selected using the `--vice-plugin` command line option; all the command options that start with `--vice-opt-` are sent directly to the vice plugin.
