@@ -64,6 +64,15 @@ and the [original releases page](https://github.com/ttalvitie/browservice/releas
   the bottleneck. With 4 Mbit/s, scrolling a text page shows 8.2 instead of 2.3 images per
   second (PNG) or 4.0 (JPEG 80).
 
+### Changed
+
+- The arrows of the quality selector, the mouse wheel and the Up and Down keys now go through
+  the JPEG qualities in steps of 10 (10, 20, ... 100, then PNG and AUT) instead of 1, so 12 steps
+  instead of 93 cover the whole range: from JPEG 80, AUT is 4 clicks away instead of 22. Any
+  value from 10 to 100 can still be typed into the selector or set with
+  `--vice-opt-default-quality`; from such a value an arrow goes to the next multiple of 10.
+  Holding an arrow now steps 5 instead of 20 times per second.
+
 ## 0.9.13.3 (2026-12-15)
 
 A bug-fix release with the same CEF 158 as 0.9.13.0. The patched CEF tarballs are not attached

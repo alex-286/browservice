@@ -21,7 +21,8 @@ QualitySelector::QualitySelector(CKey,
     eventHandler_ = eventHandler;
 
     longMouseRepeatTimeout_ = Timeout::create(500);
-    shortMouseRepeatTimeout_ = Timeout::create(50);
+    // With steps of ten there are only about a dozen choices: repeat slowly enough to stop on one.
+    shortMouseRepeatTimeout_ = Timeout::create(200);
 
     labels_ = move(labels);
     choiceIdx_ = choiceIdx;
@@ -109,19 +110,43 @@ void QualitySelector::setQuality_(size_t choiceIdx) {
     updateTextField_();
 }
 
+namespace {
+
+// True for a label that is a number but not a multiple of ten (such as "75").
+bool isBetweenSteps(const string& label) {
+    if(label.empty()) return false;
+    int value = 0;
+    for(char c : label) {
+        if(c < '0' || c > '9') return false;
+        value = 10 * value + (c - '0');
+    }
+    return value % 10 != 0;
+}
+
+}
+
+// The arrows, the mouse wheel and the Up and Down keys go through the numbers in steps of ten
+// (10, 20, ..., 100, then the labels after them, such as PNG): one JPEG quality looks like the
+// next, and with single steps the labels after the numbers took dozens of clicks. Any number can
+// still be typed; from such a number a step goes to the next multiple of ten.
 void QualitySelector::changeQuality_(int d) {
-    if(d > 0) {
-        size_t ds = (size_t)d;
-        if(labels_.size() - choiceIdx_ <= ds) {
-            setQuality_(labels_.size() - 1);
-        } else {
-            setQuality_(choiceIdx_ + ds);
-        }
+    size_t idx = choiceIdx_;
+    for(int step = 0; step < (d > 0 ? d : -d); ++step) {
+        do {
+            if(d > 0) {
+                if(idx + 1 >= labels_.size()) break;
+                ++idx;
+            } else {
+                if(idx == 0) break;
+                --idx;
+            }
+        } while(
+            isBetweenSteps(labels_[idx]) &&
+            idx != 0 &&
+            idx + 1 != labels_.size()
+        );
     }
-    if(d < 0) {
-        size_t ds = (size_t)(-d);
-        setQuality_(ds > choiceIdx_ ? 0 : choiceIdx_ - ds);
-    }
+    setQuality_(idx);
 }
 
 void QualitySelector::updateTextField_() {
