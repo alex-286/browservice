@@ -75,6 +75,12 @@ and the [original releases page](https://github.com/ttalvitie/browservice/releas
 
 ### Fixes
 
+- The right analog stick of the PS3 now scrolls the page, and so does the mouse wheel in Opera 10
+  and other browsers that only have the older "mousewheel" event. The client page listened for
+  that event only in Chrome, Firefox and Internet Explorer and for the newer "wheel" event
+  everywhere else, which these browsers do not have; scrolling there only worked by dragging the
+  scroll bar. (Opera 10 hides its support for the older event until a page uses it, so the client
+  page now tests for it the way browsers reveal it.)
 - On phones and tablets, swiping on the view now scrolls the page: the part of the page under the
   finger moves with it, as with a mouse wheel. Before, touch screens sent nothing for a swipe, so
   the only way to scroll was dragging the page's narrow scroll bar, which the phone's own scroll

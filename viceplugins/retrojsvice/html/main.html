@@ -103,6 +103,18 @@ var addressBarFontSize = 18;
 var addressBarElem = null;
 var suppressFocusOut = false;
 
+// Whether the browser has the event "name". Opera 10 shows document.onmousewheel only after a
+// handler is set there, but an element with an onmousewheel attribute gets the handler as a
+// function, which browsers without the event leave as it is.
+function eventSupported(name) {
+    if(typeof document["on" + name] != "undefined") return true;
+    if(!document.createElement) return false;
+    var elem = document.createElement("div");
+    if(!elem || !elem.setAttribute) return false;
+    elem.setAttribute("on" + name, "return;");
+    return typeof elem["on" + name] == "function";
+}
+
 function detectBrowserQuirks() {
     var ua = window.navigator.userAgent.toLowerCase();
     if(ua.indexOf("chrome") != -1 || ua.indexOf("chromium") != -1) {
@@ -110,6 +122,17 @@ function detectBrowserQuirks() {
     }
     if(ua.indexOf("firefox") != -1) {
         useOnDOMMouseScroll = true;
+    }
+    // Other browsers get the standard wheel event, unless they only have the older mousewheel
+    // event: the PS3 browser, whose right analog stick sends mousewheel, and Opera 10. (Internet
+    // Explorer has its own rule below; Internet Explorer 4 cannot create a div from a script.)
+    if(
+        ua.indexOf("msie ") == -1 &&
+        !useOnDOMMouseScroll &&
+        !eventSupported("wheel") &&
+        eventSupported("mousewheel")
+    ) {
+        useOnMouseWheel = true;
     }
     // Odyssey Web Browser (AmigaOS) has the same overflow problem as Classilla
     if(ua.indexOf("classilla") != -1 || ua.indexOf("odyssey web browser") != -1) {
