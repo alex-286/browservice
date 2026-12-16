@@ -48,6 +48,19 @@ input {
     width: 35%;
     vertical-align: middle;
 }
+/* See useWheelTrap. Internet Explorer passes the mouse through to the view where an element has no
+   background. A background image that shows nothing makes the layer catch the mouse and stay
+   invisible; a background color would need a transparency filter, which makes Internet Explorer
+   take about 14% longer to show each image of the view. */
+#wheelTrap {
+    display: none;
+    position: absolute;
+    left: 0px;
+    top: 0px;
+    z-index: 15;
+    overflow: scroll;
+    background-image: url(about:blank);
+}
 </style>
 <script type="text/javascript">
 // Opera (Presto) keeps pages in memory and shows them again on Back and Forward without asking
@@ -102,6 +115,12 @@ var addressBarHeight = 28;
 var addressBarFontSize = 18;
 var addressBarElem = null;
 var suppressFocusOut = false;
+// Internet Explorer 5.5 and older have no wheel event, but the wheel scrolls an element under the
+// mouse that can scroll. Such a browser gets an invisible layer in front of the view (the wheel
+// trap) that can scroll a long way in both directions and is larger than the window, so that its
+// scroll bars lie outside of it. The distance the browser scrolls it becomes wheel events, and
+// the layer scrolls back to the middle once the wheel has stopped.
+var useWheelTrap = false;
 
 // Whether the browser has the event "name". Opera 10 shows document.onmousewheel only after a
 // handler is set there, but an element with an onmousewheel attribute gets the handler as a
@@ -172,7 +191,6 @@ function detectBrowserQuirks() {
             ua.indexOf("windows 3.1") != -1 ||
             ua.indexOf("win16") != -1 ||
             ua.indexOf("windows 16-bit") != -1;
-        useOnMouseWheel = true;
         if(ver <= 8) {
             fixMousePosition = true;
             leftMouseButtonIs1 = true;
@@ -180,6 +198,15 @@ function detectBrowserQuirks() {
         if(ver <= 4 || (ver == 5 && win16Bit)) {
             bodyOverflowHiddenNotSupported = true;
             useBackspaceCaptureHack = true;
+        }
+        // (Internet Explorer shows handlers that are not set as null, those it lacks as undefined.)
+        // Internet Explorer 4 and the 16-bit 5 get no wheel trap, because they cannot hide the
+        // scroll bars of the page, which the layer larger than the window would bring; neither does
+        // a browser with the bar below the view, which the layer would cover.
+        if(typeof document.onmousewheel != "undefined") {
+            useOnMouseWheel = true;
+        } else if(!bodyOverflowHiddenNotSupported && !useAddressBar) {
+            useWheelTrap = true;
         }
     }
 }
@@ -420,6 +447,10 @@ function updateCursor(imgHeight) {
     setElemCursor(frontElemIdx);
     for(var i = 0; i < patchElemIdxs.length; ++i) {
         setElemCursor(patchElemIdxs[i]);
+    }
+    // The wheel trap lies in front of the view
+    if(wheelTrapElem != null && wheelTrapElem.className != cursorClassName) {
+        wheelTrapElem.className = cursorClassName;
     }
 }
 
@@ -750,6 +781,79 @@ function registerTouchScroll() {
     document.addEventListener("touchcancel", end, options);
 }
 
+// See useWheelTrap
+var wheelTrapElem = null;
+var wheelTrapMiddle = 9000;
+var wheelTrapStartTries = 0;
+var wheelTrapLastTop = 0;
+var wheelTrapPending = 0;
+var wheelTrapSendTimeout = null;
+var wheelTrapResetTimeout = null;
+
+function setupWheelTrap() {
+    wheelTrapElem = document.getElementById("wheelTrap");
+    sizeWheelTrap();
+    wheelTrapElem.style.display = "block";
+    window.onresize = function() {
+        sizeWheelTrap();
+        newEventNotify();
+    };
+    // The layer can scroll once the browser has laid it out
+    setTimeout("startWheelTrap()", 100);
+}
+
+function sizeWheelTrap() {
+    var width = document.body.clientWidth | 0;
+    var height = document.body.clientHeight | 0;
+    wheelTrapElem.style.width = (width + 100) + "px";
+    wheelTrapElem.style.height = (height + 100) + "px";
+}
+
+function startWheelTrap() {
+    wheelTrapElem.scrollTop = wheelTrapMiddle;
+    wheelTrapLastTop = wheelTrapElem.scrollTop | 0;
+    if(wheelTrapLastTop != wheelTrapMiddle && ++wheelTrapStartTries < 20) {
+        setTimeout("startWheelTrap()", 100);
+        return;
+    }
+    wheelTrapElem.onscroll = wheelTrapScrolled;
+}
+
+function wheelTrapScrolled() {
+    var top = wheelTrapElem.scrollTop | 0;
+    var delta = top - wheelTrapLastTop;
+    wheelTrapLastTop = top;
+    if(delta == 0) return;
+    // Smooth scrolling moves the layer in many small steps; they go to the server together
+    wheelTrapPending += delta;
+    if(wheelTrapSendTimeout == null) {
+        wheelTrapSendTimeout = setTimeout("sendWheelTrapScroll()", 50);
+    }
+    if(wheelTrapResetTimeout != null) clearTimeout(wheelTrapResetTimeout);
+    wheelTrapResetTimeout = setTimeout("resetWheelTrap()", 300);
+}
+
+// Internet Explorer 5.5 scrolls the layer 150 pixels for a notch of the wheel; the wheel events
+// of other browsers carry 120 for a notch.
+function sendWheelTrapScroll() {
+    wheelTrapSendTimeout = null;
+    var wheel = Math.round(-wheelTrapPending * 4 / 5);
+    wheelTrapPending += wheel * 5 / 4;
+    while(wheel != 0) {
+        var step = Math.max(-maxWheelDelta, Math.min(maxWheelDelta, wheel));
+        putEvent("MWH_" + mouseX + "_" + mouseY + "_" + step);
+        wheel -= step;
+    }
+}
+
+function resetWheelTrap() {
+    wheelTrapResetTimeout = null;
+    // Scrolling back to the middle is no movement of the wheel
+    wheelTrapLastTop = wheelTrapMiddle;
+    wheelTrapElem.scrollTop = wheelTrapMiddle;
+    wheelTrapLastTop = wheelTrapElem.scrollTop | 0;
+}
+
 function registerEventHandlers() {
     for(var i = 0; i < imgElemCount; ++i) {
         imgElems[i].onload = new Function("imgLoadHandler(" + i + ");");
@@ -813,6 +917,8 @@ function registerEventHandlers() {
             },
             false
         );
+    } else if(useWheelTrap) {
+        setupWheelTrap();
     } else if(useOnMouseWheel) {
         document.onmousewheel = function(event) {
             if(!event) event = window.event;
@@ -853,6 +959,14 @@ function registerEventHandlers() {
         window.onblur = function() {
             // The on-screen keyboard of the bar's text field takes the focus too; the page keeps it
             if(suppressFocusOut) return;
+            // A click on the wheel trap makes it the active element, which Internet Explorer reports
+            // as the window losing the focus. The page gives the focus back to the body, where a real
+            // loss of the focus is reported again.
+            var active = document.activeElement;
+            if(wheelTrapElem != null && active != null && wheelTrapElem.contains(active)) {
+                setTimeout("document.body.focus()", 0);
+                return;
+            }
             putEvent("FOUT");
         };
     }
@@ -1129,5 +1243,6 @@ window.onload = function() {
 id="addressBarInput"> <a href="#">Go to address</a>
 &nbsp;|&nbsp; <a href="#">Type text</a> &nbsp;|&nbsp; <a href="#">Enter</a>
 &nbsp;|&nbsp; <a href="#">Backspace</a></div>
+<div id="wheelTrap"><div style="height: 20000px"></div></div>
 </body>
 </html>

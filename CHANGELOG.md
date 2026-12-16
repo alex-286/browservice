@@ -102,6 +102,13 @@ and the [original releases page](https://github.com/ttalvitie/browservice/releas
   download there, so any file larger than about 60 MB failed to download. The example now allows
   1 GB (and raises `mem_limit` from 5 to 6 GB, because the files in `/tmp` use memory). Existing
   installations should make the same change in their `docker-compose.yml`.
+- The mouse wheel now scrolls the page in Internet Explorer 5 and 5.5 (32-bit). These browsers
+  have no wheel event, so the wheel did nothing there. The client page now lays an invisible
+  layer over the view that the wheel can scroll, turns the distance it scrolls into wheel steps
+  for the page, and scrolls it back once the wheel stops. Clicks go through the layer and leave
+  the keyboard focus in the page, the layer shows the mouse cursor of the page, and it does not
+  slow down showing the images of the view. Tested with Internet Explorer 5.5 on Windows 98;
+  Internet Explorer 4, the 16-bit 5 and 6 and newer are not affected.
 
 ## 0.9.13.3 (2026-12-15)
 
