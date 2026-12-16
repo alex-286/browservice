@@ -85,7 +85,7 @@ services:
     container_name: browservice
     restart: unless-stopped
     shm_size: '2gb'
-    mem_limit: 5g
+    mem_limit: 6g
     # Limits processes and threads (6 browser windows use about 160)
     pids_limit: 2048
     ports:
@@ -99,7 +99,8 @@ services:
     # The image itself is read-only; Browservice writes only to the volume and the tmpfs mounts
     read_only: true
     tmpfs:
-      - /tmp:size=64m,noexec,nosuid,nodev
+      # Also holds the downloads: its size is the largest file that can be downloaded
+      - /tmp:size=1g,noexec,nosuid,nodev
       # Chromium cache/profile in RAM; Browservice runs in incognito mode by default anyway
       - /home/browservice/.browservice/cef:size=512m,uid=1000,gid=1000,mode=0700,noexec,nosuid,nodev
     security_opt:
@@ -131,7 +132,13 @@ Extra Browservice options can be added with `command:`, for example
 two, override the entrypoint instead (`entrypoint: ["/opt/browservice/browservice", ...]`).
 
 `read_only: true` needs the tmpfs on `/tmp`: Browservice starts its own X server (Xvfb), which
-keeps its files there. With a read-only image, the log shows two harmless messages:
+keeps its files there. Downloads are stored there too: Chromium starts writing a file as soon as a
+page offers it, before you press the Download button, and keeps it there until it has been sent to
+your browser. So the size of the `/tmp` tmpfs is the largest file you can download (a larger
+download fails with "Download failed" on the button). The tmpfs uses memory only for the files in
+it, and that memory counts against `mem_limit`, so raise both together.
+
+With a read-only image, the log shows two harmless messages:
 `Fontconfig error: No writable cache directories` (the fonts are read from the cache built into the
 image) and `Failed to create /home/browservice/.local/share/pki/nssdb directory` (a store for
 certificates that users add themselves; HTTPS pages load normally).

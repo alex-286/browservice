@@ -64,6 +64,9 @@ public:
     void setPendingDownloadCount(int count);
     void setDownloadProgress(vector<int> progress);
 
+    // Shows "Download failed" on the download button for a few seconds.
+    void showDownloadFailed();
+
     void openFindBar();
     void findNext();
     void setFindResult(bool found);
@@ -91,6 +94,7 @@ private:
     void afterConstruct_(shared_ptr<ControlBar> self);
 
     bool isDownloadVisible_();
+    void updateDownloadButton_();
 
     struct Layout;
     Layout layout_();
@@ -135,6 +139,8 @@ private:
 
     int pendingDownloadCount_;
     vector<int> downloadProgress_;
+    bool downloadFailed_;
+    shared_ptr<Timeout> downloadFailedTimeout_;
     shared_ptr<Button> downloadButton_;
 
     bool loading_;

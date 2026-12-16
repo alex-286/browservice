@@ -34,6 +34,7 @@ public:
     virtual void onPendingDownloadCountChanged(int count) = 0;
     virtual void onDownloadProgressChanged(vector<int> progress) {}
     virtual void onDownloadCompleted(shared_ptr<CompletedDownload> file) = 0;
+    virtual void onDownloadFailed() {}
 };
 
 class DownloadManager : public enable_shared_from_this<DownloadManager> {

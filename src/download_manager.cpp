@@ -38,6 +38,48 @@ string CompletedDownload::name() {
     return name_;
 }
 
+namespace {
+
+string failureReason(CefRefPtr<CefDownloadItem> downloadItem) {
+    if(downloadItem->IsCanceled()) {
+        return "canceled";
+    }
+    cef_download_interrupt_reason_t reason = downloadItem->GetInterruptReason();
+    string text;
+    switch(reason) {
+        case CEF_DOWNLOAD_INTERRUPT_REASON_FILE_NO_SPACE:
+            text = "no space left in the temporary directory";
+            break;
+        case CEF_DOWNLOAD_INTERRUPT_REASON_FILE_TOO_LARGE:
+            text = "file too large";
+            break;
+        case CEF_DOWNLOAD_INTERRUPT_REASON_FILE_ACCESS_DENIED:
+            text = "access to the temporary directory denied";
+            break;
+        case CEF_DOWNLOAD_INTERRUPT_REASON_FILE_FAILED:
+            text = "writing the file failed";
+            break;
+        case CEF_DOWNLOAD_INTERRUPT_REASON_NETWORK_FAILED:
+        case CEF_DOWNLOAD_INTERRUPT_REASON_NETWORK_TIMEOUT:
+        case CEF_DOWNLOAD_INTERRUPT_REASON_NETWORK_DISCONNECTED:
+        case CEF_DOWNLOAD_INTERRUPT_REASON_NETWORK_SERVER_DOWN:
+            text = "network error";
+            break;
+        default:
+            if(
+                reason >= CEF_DOWNLOAD_INTERRUPT_REASON_SERVER_FAILED &&
+                reason < CEF_DOWNLOAD_INTERRUPT_REASON_USER_CANCELED
+            ) {
+                text = "server error";
+            } else {
+                text = "interrupted";
+            }
+    }
+    return text + " (Chromium interrupt reason " + toString((int)reason) + ")";
+}
+
+}
+
 class DownloadManager::DownloadHandler : public CefDownloadHandler {
 public:
     DownloadHandler(shared_ptr<DownloadManager> downloadManager) {
@@ -101,9 +143,20 @@ public:
                 file
             );
         } else if(!downloadItem->IsInProgress()) {
+            // Chromium writes the file already while it waits for the Download
+            // button, but reports a failure there (such as a full temporary
+            // directory) only after the download has been accepted.
+            WARNING_LOG(
+                "Download of file '", info.name, "' failed: ",
+                failureReason(downloadItem)
+            );
             info.cancelCallback->Cancel();
             downloadManager_->unlinkFile_(info.fileIdx);
             downloadManager_->infos_.erase(id);
+            postTask(
+                downloadManager_->eventHandler_,
+                &DownloadManagerEventHandler::onDownloadFailed
+            );
         } else {
             info.progress = downloadItem->GetPercentComplete();
             if(info.progress == -1) {

@@ -19,6 +19,7 @@ public:
 
     void setEnabled(bool enabled);
     void setText(string text);
+    int textWidth();
 
 private:
     // Widget:

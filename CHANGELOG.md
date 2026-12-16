@@ -95,6 +95,13 @@ and the [original releases page](https://github.com/ttalvitie/browservice/releas
   network between the server and the site could read and change it, and has a link to load it
   anyway. After the link, the site loads unencrypted until Browservice restarts. Unencrypted pages
   of other sites load as before, marked by the crossed-out padlock in the address bar.
+- A download that fails on the server, for example because the server has no room left for the
+  file, now shows "Download failed" on the download button for 10 seconds, and the log names the
+  reason. Before, the progress bar just disappeared and nothing was downloaded.
+- Docker: the example `docker-compose.yml` limited `/tmp` to 64 MB, but Chromium keeps every
+  download there, so any file larger than about 60 MB failed to download. The example now allows
+  1 GB (and raises `mem_limit` from 5 to 6 GB, because the files in `/tmp` use memory). Existing
+  installations should make the same change in their `docker-compose.yml`.
 
 ## 0.9.13.3 (2026-12-15)
 

@@ -34,6 +34,11 @@ void Button::setText(string text) {
     signalViewDirty_();
 }
 
+int Button::textWidth() {
+    REQUIRE_UI_THREAD();
+    return textLayout_->width();
+}
+
 void Button::widgetRender_() {
     REQUIRE_UI_THREAD();
 

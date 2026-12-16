@@ -726,10 +726,12 @@ struct ControlBar::Layout {
         int width,
         bool isQualitySelectorVisible,
         bool isClipboardButtonVisible,
-        bool isDownloadVisible,
+        int downloadWidth,
         bool isFindBarVisible,
         bool showSoftNavigationButtons
     ) : width(width) {
+        // downloadWidth is 0 when the download button is hidden
+        bool isDownloadVisible = downloadWidth > 0;
         int contentStart = 1;
         int contentEnd = width - 1;
 
@@ -766,7 +768,6 @@ struct ControlBar::Layout {
 
         separator0Pos = separator0Start + SeparatorWidth / 2;
 
-        int downloadWidth = isDownloadVisible ? 88 : 0;
         int downloadSpacerWidth;
         if(isDownloadVisible && isQualitySelectorVisible) {
             downloadSpacerWidth = 2;
@@ -968,6 +969,8 @@ ControlBar::ControlBar(CKey,
     securityStatus_ = SecurityStatus::Insecure;
 
     pendingDownloadCount_ = 0;
+    downloadFailed_ = false;
+    downloadFailedTimeout_ = Timeout::create(10000);
 
     loading_ = false;
 
@@ -1036,18 +1039,23 @@ void ControlBar::setPendingDownloadCount(int count) {
 
     if(count != pendingDownloadCount_) {
         pendingDownloadCount_ = count;
-
-        if(count > 0) {
-            downloadButton_->setEnabled(true);
-            downloadButton_->setText("Download (" + toString(count) + ")");
-        } else {
-            downloadButton_->setEnabled(false);
-            downloadButton_->setText("Download");
-        }
-
-        widgetViewportUpdated_();
-        signalViewDirty_();
+        updateDownloadButton_();
     }
+}
+
+void ControlBar::showDownloadFailed() {
+    REQUIRE_UI_THREAD();
+
+    downloadFailed_ = true;
+    downloadFailedTimeout_->clear(false);
+    weak_ptr<ControlBar> selfWeak = shared_from_this();
+    downloadFailedTimeout_->set([selfWeak]() {
+        if(shared_ptr<ControlBar> self = selfWeak.lock()) {
+            self->downloadFailed_ = false;
+            self->updateDownloadButton_();
+        }
+    });
+    updateDownloadButton_();
 }
 
 void ControlBar::setDownloadProgress(vector<int> progress) {
@@ -1226,7 +1234,26 @@ void ControlBar::afterConstruct_(shared_ptr<ControlBar> self) {
 }
 
 bool ControlBar::isDownloadVisible_() {
-    return pendingDownloadCount_ > 0 || !downloadProgress_.empty();
+    return pendingDownloadCount_ > 0 || !downloadProgress_.empty() || downloadFailed_;
+}
+
+void ControlBar::updateDownloadButton_() {
+    // A file waiting for the button takes precedence over the failure message;
+    // the failure text is drawn like an enabled button so that it stands out,
+    // pressing it does nothing.
+    if(pendingDownloadCount_ > 0) {
+        downloadButton_->setEnabled(true);
+        downloadButton_->setText("Download (" + toString(pendingDownloadCount_) + ")");
+    } else if(downloadFailed_) {
+        downloadButton_->setEnabled(true);
+        downloadButton_->setText("Download failed");
+    } else {
+        downloadButton_->setEnabled(false);
+        downloadButton_->setText("Download");
+    }
+
+    widgetViewportUpdated_();
+    signalViewDirty_();
 }
 
 ControlBar::Layout ControlBar::layout_() {
@@ -1234,7 +1261,7 @@ ControlBar::Layout ControlBar::layout_() {
         getViewport().width(),
         (bool)qualitySelector_,
         clipboardButtonEnabled_,
-        isDownloadVisible_(),
+        isDownloadVisible_() ? max(88, downloadButton_->textWidth() + 12) : 0,
         findBarVisible_,
         showSoftNavigationButtons_
     );

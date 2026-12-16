@@ -144,6 +144,7 @@ public:
     virtual void onDownloadCompleted(
         shared_ptr<CompletedDownload> file
     ) override;
+    virtual void onDownloadFailed() override;
 
 private:
     // Class that implements CefClient interfaces for the window.

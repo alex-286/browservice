@@ -1189,6 +1189,11 @@ void Window::onDownloadProgressChanged(vector<int> progress) {
     rootWidget_->controlBar()->setDownloadProgress(move(progress));
 }
 
+void Window::onDownloadFailed() {
+    REQUIRE_UI_THREAD();
+    rootWidget_->controlBar()->showDownloadFailed();
+}
+
 void Window::onDownloadCompleted(shared_ptr<CompletedDownload> file) {
     REQUIRE_UI_THREAD();
 
