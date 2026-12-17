@@ -72,6 +72,10 @@ and the [original releases page](https://github.com/ttalvitie/browservice/releas
   value from 10 to 100 can still be typed into the selector or set with
   `--vice-opt-default-quality`; from such a value an arrow goes to the next multiple of 10.
   Holding an arrow now steps 5 instead of 20 times per second.
+- For developers: the script of the retrojsvice client page (`html/main.html`, 1200 lines) is now
+  kept in parts in `html/main` (image loading, events, touch scrolling, wheel trap, address bar
+  and so on), which the build puts together with the new template line `%-include FILE-%`. The
+  page that browsers receive stays one page, as before.
 
 ### Fixes
 

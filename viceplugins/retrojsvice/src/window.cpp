@@ -667,7 +667,7 @@ bool Window::handleTokenizedEvent_(MCE,
         return true;
     }
     // Back (-1) or Forward (1) in the client's own history; used by Opera, which may drop the
-    // navigation forwarding pages from its history (see main.html)
+    // navigation forwarding pages from its history (see html/main/opera_history.js)
     if(name == "NAV" && argCount == 1 && (args[0] == -1 || args[0] == 1)) {
         navigate_(mce, args[0]);
         return true;

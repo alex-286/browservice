@@ -8,7 +8,7 @@ LDFLAGS_COMMON := -shared -fPIC -pthread -lPocoFoundation -lPocoNet -ljpeg -lz -
 LDFLAGS_debug := $(LDFLAGS_COMMON)
 LDFLAGS_release := $(LDFLAGS_COMMON)
 SRCS := $(shell find src -name '*.cpp') gen/html.cpp
-HTMLS := $(shell find html -name '*.html')
+HTMLS := $(shell find html -name '*.html' -o -name '*.js')
 
 define OUTDEFS
 OBJS_$(1) := $(SRCS:%.cpp=$(1)/obj/%.o)
