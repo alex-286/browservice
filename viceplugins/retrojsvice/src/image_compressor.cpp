@@ -769,8 +769,12 @@ void ImageCompressor::sendCompressedImageWait(MCE,
     // Waiting only makes sense if the client already has the most recent
     // image (for example, it may have been sent in response to a request that
     // the client abandoned). Clients that do not tell which image they show
-    // (shownImgIdx = 0) wait whenever no new image is available.
-    bool wait = shownImgIdx == 0
+    // (shownImgIdx = 0) wait whenever no new image is available. A request
+    // that brings input also waits if the most recent image was sent already:
+    // the client gave it up to send the input, and sending it again would cost
+    // the whole transfer once more (on a slow link, seconds), although the
+    // picture that the input changes follows within a few frames.
+    bool wait = shownImgIdx == 0 || inputWait
         ? !compressedImageUpdated_
         : clientShowsCurrentImage_(shownImgIdx);
     if(!wait) {

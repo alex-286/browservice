@@ -37,7 +37,10 @@ and the [original releases page](https://github.com/ttalvitie/browservice/releas
   input now waits up to 0.1 seconds for the picture the input changes and brings it back, instead
   of returning at once with no change and leaving the picture to the next request. This matters
   on slow connections: with 50 ms of extra network delay, a typed letter shows after about 60
-  instead of 100 ms.
+  instead of 100 ms. The page drops an image that is still loading when it sends input, as it
+  does with each turn of the mouse wheel on a slow connection; such a request no longer gets the
+  same image once more (on a slow connection, seconds of transfer) but waits for the new picture
+  too.
 - Web pages are now told that the user prefers reduced motion (the CSS media feature
   `prefers-reduced-motion`), so pages that honor it skip decorative animations, and fewer images
   have to be sent. On ebay.de the data sent dropped from 350 to 4 kB/s, on stripe.com from 926 to

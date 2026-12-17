@@ -915,8 +915,8 @@ void Window::handleImageRequest_(MCE,
         }
 
         // The page sends a request at once (immediate) to deliver input or to
-        // retry; if the client already shows the newest image, the reply waits
-        // briefly for the picture that the input changes.
+        // retry; if the newest image was sent already, the reply waits briefly
+        // for the picture that the input changes.
         imageCompressor_->sendCompressedImageWait(
             mce, request, imgIdx, shownImgIdx, patchOk, (bool)immediate,
             logRequest

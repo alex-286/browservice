@@ -127,7 +127,9 @@ public:
     // timeout is reached: sendTimeout (given in constructor), or InputWaitTimeout
     // if inputWait is set. The page sets it on a request that it sent at once to
     // deliver input; the picture that the input changes usually follows within a
-    // few frames, and sending it in reply saves the client a round trip.
+    // few frames, and sending it in reply saves the client a round trip. Such a
+    // request also waits if the most recent image was sent but the client does
+    // not show it: the client gave it up to send the input.
     void sendCompressedImageWait(MCE,
         shared_ptr<HTTPRequest> httpRequest,
         uint64_t imgIdx,
