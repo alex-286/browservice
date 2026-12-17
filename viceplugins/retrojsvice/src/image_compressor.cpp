@@ -343,6 +343,7 @@ ImageCompressor::ImageCompressor(CKey,
 
     clientPatchOk_ = false;
     autoJPEGQuality_ = AutoMaxJPEGQuality;
+    autoSamplesMs_ = 0.0;
     framesSinceLargeChange_ = AutoMotionFrames;
 
     int pngThreadCount = (int)thread::hardware_concurrency();
@@ -693,7 +694,14 @@ void ImageCompressor::addAutoSample_(MCE, uint64_t shownImgIdx) {
                     steady_clock::now() - sent.sendTime
                 ).count();
                 autoSamples_.emplace_back(ms, (double)sent.bytes);
-                if(autoSamples_.size() >= AutoCycleSamples) {
+                autoSamplesMs_ += ms;
+                if(
+                    autoSamples_.size() >= AutoCycleSamples ||
+                    (
+                        autoSamples_.size() >= AutoMinCycleSamples &&
+                        autoSamplesMs_ >= AutoCycleSamplesMs
+                    )
+                ) {
                     adaptAutoQuality_(mce);
                 }
             }
@@ -714,7 +722,8 @@ void ImageCompressor::adaptAutoQuality_(MCE) {
         bytesSamples.push_back(sample.second);
     }
     autoSamples_.clear();
-    auto median = [](vector<double>& values) {
+    autoSamplesMs_ = 0.0;
+    auto median =[](vector<double>& values) {
         size_t mid = values.size() / 2;
         nth_element(values.begin(), values.begin() + mid, values.end());
         return values[mid];
@@ -742,8 +751,16 @@ void ImageCompressor::adaptAutoQuality_(MCE) {
         autoJPEGQuality_ > AutoMinJPEGQuality &&
         now >= autoHoldUntil_
     ) {
+        // One step for every doubling of the time above AutoSlowCycleMs: on a
+        // slow link, the quality reaches its level within a few seconds.
+        int steps = 1;
+        for(double limit = 2.0 * AutoSlowCycleMs; ms >= limit; limit *= 2.0) {
+            ++steps;
+        }
         autoTrial_ = AutoTrial{autoJPEGQuality_, ms, bytes};
-        autoJPEGQuality_ -= AutoJPEGQualityStep;
+        autoJPEGQuality_ = max(
+            autoJPEGQuality_ - steps * AutoJPEGQualityStep, AutoMinJPEGQuality
+        );
     } else if(ms < AutoFastCycleMs && autoJPEGQuality_ < AutoMaxJPEGQuality) {
         autoJPEGQuality_ += AutoJPEGQualityStep;
     }

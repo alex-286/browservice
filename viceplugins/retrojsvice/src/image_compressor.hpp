@@ -185,16 +185,20 @@ public:
     static constexpr int AutoMaxJPEGQuality = 80;
     static constexpr int AutoJPEGQualityStep = 10;
     // Time from sending a JPEG image until the client asks for the next one:
-    // above AutoSlowCycleMs in the median of AutoCycleSamples images, a lower
-    // quality is tried; it is kept if at least AutoTrialMinShare of the bytes
-    // it saves shows as time saved (the network is a large part of the time;
-    // each image also costs a fixed time, so the time cannot drop as much as
-    // the bytes), else the old quality returns for AutoTrialHold. Below
-    // AutoFastCycleMs, the quality goes up again.
+    // above AutoSlowCycleMs in the median of AutoCycleSamples images (or of at
+    // least AutoMinCycleSamples images that took AutoCycleSamplesMs in all, as
+    // on a slow link), a lower quality is tried, one step lower for every
+    // doubling of the time above AutoSlowCycleMs; it is kept if at least
+    // AutoTrialMinShare of the bytes it saves shows as time saved (the network
+    // is a large part of the time; each image also costs a fixed time, so the
+    // time cannot drop as much as the bytes), else the old quality returns for
+    // AutoTrialHold. Below AutoFastCycleMs, the quality goes up again.
     static constexpr double AutoSlowCycleMs = 100.0;
     static constexpr double AutoFastCycleMs = 80.0;
     static constexpr double AutoTrialMinShare = 0.5;
     static constexpr size_t AutoCycleSamples = 8;
+    static constexpr size_t AutoMinCycleSamples = 3;
+    static constexpr double AutoCycleSamplesMs = 2000.0;
     static constexpr steady_clock::duration AutoTrialHold =
         std::chrono::seconds(30);
 
@@ -319,6 +323,8 @@ private:
     // Time until the next request (ms) and size of JPEG images at the
     // current quality.
     vector<pair<double, double>> autoSamples_;
+    // The sum of the times in autoSamples_.
+    double autoSamplesMs_;
     // A lower quality on trial: the previous quality, its average time until
     // the next request (ms) and its average size.
     struct AutoTrial {

@@ -61,11 +61,15 @@ and the [original releases page](https://github.com/ttalvitie/browservice/releas
   part as JPEG, even if it is larger than half the view, and the parts beside it that were sent
   as JPEG before turn sharp after 0.7 seconds as well. On an 800x600 view, 33 seconds of a
   640x400 video take 34 instead of 79 MB (a 360x240 one 13 instead of 22 MB), and the rest of the
-  page stays sharp. Typing and other small changes stay PNG. The JPEG
-  quality starts at 80 and goes down step by step to 30 while the client needs long for each
-  image and smaller images do arrive sooner, which shows that the network, not the client, is
-  the bottleneck. With 4 Mbit/s, scrolling a text page shows 8.2 instead of 2.3 images per
-  second (PNG) or 4.0 (JPEG 80).
+  page stays sharp. Typing and other small changes stay PNG. The JPEG quality starts at 80 and
+  goes down to 30 while the client needs long for each image and smaller images do arrive
+  sooner, which shows that the network, not the client, is the bottleneck; the longer each image
+  takes, the larger the step, so on a slow connection the quality fits after a few seconds of
+  scrolling. In Internet Explorer 5.5 on a Windows 98 PC, with 20 ms of extra delay and the
+  change to input requests above, the first picture after a turn of the mouse wheel shows after
+  0.4 instead of 0.65 seconds at 10 Mbit/s and after 0.9 to 1.0 instead of 1.2 to 1.4 seconds
+  at 5 Mbit/s. With 4 Mbit/s, scrolling a text page shows 8.2 instead of 2.3 images per second
+  (PNG) or 4.0 (JPEG 80).
 
 ### Changed
 
