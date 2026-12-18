@@ -18,6 +18,17 @@ ul.main-list > li {
     text-align: center;
     vertical-align: middle;
 }
+#motion-reduced {
+    display: none;
+}
+@media (prefers-reduced-motion: reduce) {
+    #motion-reduced {
+        display: inline;
+    }
+    #motion-not-reduced {
+        display: none;
+    }
+}
 div.emptybox {
     display: inline-block;
     width: 40px;
@@ -81,6 +92,7 @@ function upload() {
 <div id="mousebox"></div>
 <li>Click inside the browser viewport and try scrolling the page with the Up/Down arrow keys, PageUp/PageDown keys and Home/End keys. The keys should scroll the page.
 <li>Locate the handle in the scrollbar in the right edge of the browser. Moving the mouse up and down with the left mouse button pressed on the handle should scroll the page.
+<li>Scroll the page with the mouse wheel; on a PS3, use the right analog stick, and on a touch screen, swipe up and down with one finger on the page. The page should scroll in the direction of the wheel, stick or finger, a few lines per wheel notch. After scrolling, check that the mouse cursor still changes over the elements of the cursor step above, then click the textarea below and type a few letters: the text cursor and the letters should appear. On a touch screen, tapping a link should still open it. Skip this step if the client has no wheel, stick or touch screen.
 <li>Click the textarea below to activate it and test writing text to it, checking that all the operations listed below work as expected:<br>
 <textarea rows="5" cols="50"></textarea>
 <ul>
@@ -114,12 +126,18 @@ INCLUDING THIS LINE<br>
 <li>Observe the "The page has been open for ..." counter. The counter should increase steadily without flickering.
 <li>Refresh the page with keyboard shortcuts F5 and Ctrl+R (with focus in the browser viewport) and the native refresh button. On each refresh, the counter should reset to 0 seconds.
 <li>Change the contents of the Address field to be `google.com` and press Enter. The browser should navigate to the Google search page. After this, the focus should automatically be on the search page in the search text field, and subsequent keystrokes should appear as text in the field.
+<li>Change the contents of the Address field to be `http://www.saettler.com/eduke/` and press Enter (the https:// version of this site has an invalid certificate). A warning page "No secure connection to www.saettler.com" should appear instead of an error. Click its link "Load the page unencrypted anyway": the page should load, with a crossed-out padlock in front of the address.
 <li>Close the window/tab.
 </ul>
 <li>Click the browser viewport, and then Alt+Tab out of this window (to some other window; you might need to open it first). Return to this window without using Alt+Tab. Click the field <input> and check that you can write lowercase and uppercase letters and characters ! and @.
-<li>Click <a href="file.bin">this link</a>. A Download button should appear in the control bar. Press it. After this, your browser should get a native file download of a file with name "file.bin". Download the file.
+<li>Click <a href="file.bin">this link</a>. A Download button should appear in the control bar. Press it. After this, your browser should get a native file download of a file with name "file.bin". Download the file. (If a download fails on the server, for example because it has no room left for the file, the button should show "Download failed" for 10 seconds instead.)
 <li>Upload the file you just downloaded here: <input type="file" id="upload" onchange="upload()"> If the upload worked correctly (file name of the uploaded file is "file.bin" and it contains the correct data), the following box should contain the word "Success": <input id="uploadresult">
-<li>Cycle through the full range of available qualities using the Quality selector in the control bar. The range should include numbers from 10 to 100 and PNG as the highest value. The page should be visible and somewhat legible on all quality values. On 16-bit versions of Internet Explorer that do not support PNG, the PNG option should be missing.
+<li>Cycle through the full range of available qualities using the Quality selector in the control bar, with its arrows, with the mouse wheel over it and with the Up/Down keys after clicking it. Each step should go to the next multiple of 10, from 10 to 100, followed by PNG and AUT as the highest values. The page should be visible and somewhat legible on all quality values. On 16-bit versions of Internet Explorer that do not support PNG, the PNG and AUT options should be missing.
+<ul>
+<li>Type 75 into the Quality selector and press Enter. The quality should change to 75, and the Up arrow should then go to 80.
+<li>Select AUT and scroll this page up and down with the mouse wheel (or by dragging the scrollbar handle). While the page moves, the picture may get blurry; about a second after it stops, it should be sharp again. Typing into a textarea above should stay sharp.
+</ul>
+<li>This line should read "Motion reduced" (or "Motion not reduced" if Browservice was started with <code>--reduced-motion=no</code>): <span id="motion-reduced">Motion reduced</span><span id="motion-not-reduced">Motion not reduced</span>
 <li>Check that the YouTube video below starts playing when clicked, and that you can pause, seek and start playing again. While playing and mouse is moved outside the video, the video controls should disappear. Fullscreen mode does not need to work.<br>
 <iframe width="560" height="315" src="https://www.youtube.com/embed/oI6wJbMKjoQ" frameborder="0" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture" allowfullscreen></iframe>
 </ul>
