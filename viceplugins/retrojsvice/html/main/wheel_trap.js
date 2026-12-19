@@ -63,6 +63,15 @@ function sendWheelTrapScroll() {
     }
 }
 
+// Internet Explorer selects its whole page on Ctrl+A even though the key press is cancelled, and
+// paints the selected layer over the view in the selection color until the next click. The
+// server selects the text in the page itself, so the browser's own selection is dropped.
+function clearWheelTrapSelection() {
+    if(document.selection && document.selection.empty) {
+        document.selection.empty();
+    }
+}
+
 function resetWheelTrap() {
     wheelTrapResetTimeout = null;
     // Scrolling back to the middle is no movement of the wheel

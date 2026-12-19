@@ -152,6 +152,9 @@ function registerEventHandlers() {
         if(controlDown && key >= 65 && key <= 90) {
             putEvent("KPR_" + encodeKey(key + 32));
             preventDefault(event);
+            if(key == 65 && wheelTrapElem != null) {
+                setTimeout("clearWheelTrapSelection()", 0);
+            }
         } else if(nonCharKeys[key]) {
             if(key == 16) shiftDown = true;
             if(key == 17) controlDown = true;
