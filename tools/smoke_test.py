@@ -140,7 +140,9 @@ def browser_test(browservice_path, allow_online):
             nonlocal img_idx
 
             img_idx += 1
-            url = f"{img_prefix}1/{img_idx}/1/{requested_img_width}/{requested_img_height}/0/"
+            # main index / image index / shown image index (0: none, always send a full image) /
+            # patches allowed (0: no) / immediate / width / height / first event index /
+            url = f"{img_prefix}1/{img_idx}/0/0/1/{requested_img_width}/{requested_img_height}/0/"
 
             log(f"Requesting image from {url}")
             with urllib.request.urlopen(url, timeout=request_timeout) as resp:
