@@ -4,7 +4,14 @@ Changes in the [alex-286 fork](https://github.com/alex-286/browservice) of Brows
 releases of the original project up to 0.9.12.2, see the News section of the [README](README.md)
 and the [original releases page](https://github.com/ttalvitie/browservice/releases).
 
-## Unreleased
+## 0.9.14.0 (2026-12-19)
+
+Faster browsing, above all on slow clients and slow connections: Browservice sends only the parts
+of the view that changed and nothing while the page stands still, has a new automatic image
+quality (AUT), and asks web pages to skip decorative animations. The mouse wheel, the PS3's right
+analog stick and swipes on touch screens now scroll the page in more browsers. The embedded
+browser is the same CEF 158 as in 0.9.13.0; the patched CEF tarballs are not attached again: use
+those of 0.9.13.0.
 
 ### New
 

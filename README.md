@@ -33,7 +33,7 @@ A web "proxy" server that enables browsing the modern web on historical browsers
 This is a maintained fork of [ttalvitie/browservice](https://github.com/ttalvitie/browservice), which is no longer maintained (see [History](#history) below). The fork keeps Browservice working and its embedded Chromium up to date, so that it can be used safely again.
 
 - **Releases:** prebuilt binaries are on the [releases page of this fork](https://github.com/alex-286/browservice/releases).
-- **Version 0.9.13.3** (2026-12-15) is a bug-fix release that stops a crash on sites with "Sign in with Google" prompts, with the same CEF 158 (Chromium 158.0.8127.108) as 0.9.13.0, the first fork release, which also added an About button to the control bar. See [CHANGELOG.md](CHANGELOG.md) for all changes.
+- **Version 0.9.14.0** (2026-12-19) makes browsing faster, above all on slow clients and connections, and lets the mouse wheel, the PS3's right analog stick and swipes on touch screens scroll the page in more browsers, with the same CEF 158 (Chromium 158.0.8127.108) as 0.9.13.0, the first fork release, which also added an About button to the control bar. See [CHANGELOG.md](CHANGELOG.md) for all changes.
 - **Same targets as before:** Linux AppImages for x86_64, aarch64 and armhf, and zip files for 64-bit and 32-bit Windows. The patched CEF tarballs needed to build Browservice yourself are published with each release that changes CEF; a release that keeps the CEF links to the tarballs of the release that has them.
 - **Docker image:** `ghcr.io/alex-286/browservice` for x86_64 and ARM64, rebuilt every month with the current Ubuntu security updates (see [Docker](#docker)).
 - **Checksums:** each release has a `SHA256SUMS` file; check your download with `sha256sum -c SHA256SUMS --ignore-missing`.
@@ -47,6 +47,8 @@ The fork keeps the version numbering, the command line options and the name of t
 On 2026-09-11 the original author, [@ttalvitie](https://github.com/ttalvitie/), declared Browservice unmaintained and encouraged forks. He also warned that his last release, v0.9.12.2 with Chromium 144, would no longer get security updates. His full notice is in the [original repository](https://github.com/ttalvitie/browservice#readme). This fork continues the project from there, and its releases replace v0.9.12.2.
 
 ## News
+
+2026-12-19: [Browservice 0.9.14.0](https://github.com/alex-286/browservice/releases/tag/v0.9.14.0) has been released. Browservice now sends only the parts of the view that changed, and nothing while a page stands still; the new automatic image quality "AUT" sends JPEG while the view moves and a sharp PNG once it stops; and web pages are asked to skip decorative animations (`--reduced-motion=no` turns this off). The mouse wheel now scrolls in Internet Explorer 5 and 5.5 and Opera 10, the PS3's right analog stick and one-finger swipes on phones and tablets scroll too, old http:// sites with a broken https:// version show a warning page with a link instead of an error, and failed downloads are reported. Docker users should raise `/tmp` to 1 GB in their `docker-compose.yml` (see the changelog). See [CHANGELOG.md](CHANGELOG.md) for all changes.
 
 2026-12-15: [Browservice 0.9.13.3](https://github.com/alex-286/browservice/releases/tag/v0.9.13.3) has been released. Sites that offer "Sign in with Google" through the browser's own sign-in prompt, such as cnn.com and booking.com, no longer crash Browservice (0.9.13.0 to 0.9.13.2 are affected). See [CHANGELOG.md](CHANGELOG.md) for all changes.
 
@@ -153,6 +155,7 @@ The following historical OS-browser-combinations have been confirmed to work as 
 | Windows 95                   | Firefox 1.5.0.12           |                |
 | Windows 95                   | Opera 10.63                | 2              |
 | Windows 98 Second Edition    | Internet Explorer 5        | 8              |
+| Windows 98 Second Edition    | Internet Explorer 5.5      |                |
 | Windows 98 Second Edition    | Internet Explorer 6 SP1    |                |
 | Windows 98 Second Edition    | Firefox 2.0.0.20           |                |
 | Windows 98 Second Edition    | Netscape 7.2               | 6              |
