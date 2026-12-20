@@ -1,6 +1,7 @@
 #include "control_bar.hpp"
 
 #include "bookmarks.hpp"
+#include "filter_lists.hpp"
 #include "globals.hpp"
 #include "text.hpp"
 #include "timeout.hpp"
@@ -347,6 +348,92 @@ MenuButtonIcon bookmarkOnIcon = {
             {'m', {40, 40, 40}},
             {'x', {80, 80, 80}},
             {'p', {40, 40, 40}}
+        }
+    )
+};
+
+vector<string> adblockOnIconPattern = {
+    "...................",
+    "...................",
+    "........BBB........",
+    "......BBlddBB......",
+    "...BBBlllddddBBB...",
+    "...BlllllddddddB...",
+    "...BlllllddddddB...",
+    "...BlllllddddddB...",
+    "...BlllllddddddB...",
+    "...BlllllddddddB...",
+    "....BlllldddddB....",
+    "....BlllldddddB....",
+    ".....BlllddddB.....",
+    "......BlldddB......",
+    ".......BlddB.......",
+    "........BdB........",
+    ".........B.........",
+    "...................",
+    "..................."
+};
+
+MenuButtonIcon adblockOnIcon = {
+    ImageSlice::createImageFromStrings(
+        adblockOnIconPattern,
+        {
+            {'.', {192, 192, 192}},
+            {'B', {0, 72, 0}},
+            {'l', {128, 224, 128}},
+            {'d', {64, 176, 64}}
+        }
+    ),
+    ImageSlice::createImageFromStrings(
+        adblockOnIconPattern,
+        {
+            {'.', {192, 192, 192}},
+            {'B', {48, 48, 48}},
+            {'l', {232, 232, 232}},
+            {'d', {168, 168, 168}}
+        }
+    )
+};
+
+vector<string> adblockOffIconPattern = {
+    "...................",
+    "...................",
+    "..RR....BBB........",
+    "...RR.BBwwwBB......",
+    "...BRRwwwwwwwBBB...",
+    "...BwRRwwwwwwwwB...",
+    "...BwwRRwwwwwwwB...",
+    "...BwwwRRwwwwwwB...",
+    "...BwwwwRRwwwwwB...",
+    "...BwwwwwRRwwwwB...",
+    "....BwwwwwRRwwB....",
+    "....BwwwwwwRRwB....",
+    ".....BwwwwwwRR.....",
+    "......BwwwwwBRR....",
+    ".......BwwwB..RR...",
+    "........BwB....RR..",
+    ".........B......RR.",
+    "...................",
+    "..................."
+};
+
+MenuButtonIcon adblockOffIcon = {
+    ImageSlice::createImageFromStrings(
+        adblockOffIconPattern,
+        {
+            {'.', {192, 192, 192}},
+            {'B', {64, 64, 64}},
+            {'w', {224, 224, 224}},
+            {'R', {224, 0, 0}}
+        }
+    ),
+    ImageSlice::createImageFromStrings(
+        adblockOffIconPattern,
+        {
+            {'.', {192, 192, 192}},
+            {'B', {64, 64, 64}},
+            {'w', {216, 216, 216}},
+            {'R', {48, 48, 48}}
         }
     )
 };
@@ -728,7 +815,8 @@ struct ControlBar::Layout {
         bool isClipboardButtonVisible,
         int downloadWidth,
         bool isFindBarVisible,
-        bool showSoftNavigationButtons
+        bool showSoftNavigationButtons,
+        bool isAdblockButtonVisible
     ) : width(width) {
         // downloadWidth is 0 when the download button is hidden
         bool isDownloadVisible = downloadWidth > 0;
@@ -854,7 +942,14 @@ struct ControlBar::Layout {
         addrTextStart = addrStart;
         addrTextEnd = addrTextStart + AddressTextWidth;
 
-        bookmarkToggleButtonEnd = addrEnd;
+        adblockButtonEnd = addrEnd;
+        if(isAdblockButtonVisible) {
+            adblockButtonStart = adblockButtonEnd - BtnWidth;
+        } else {
+            adblockButtonStart = adblockButtonEnd;
+        }
+
+        bookmarkToggleButtonEnd = adblockButtonStart;
         bookmarkToggleButtonStart = bookmarkToggleButtonEnd - BtnWidth;
 
         goButtonEnd = bookmarkToggleButtonStart;
@@ -898,6 +993,9 @@ struct ControlBar::Layout {
 
     int bookmarkToggleButtonStart;
     int bookmarkToggleButtonEnd;
+
+    int adblockButtonStart;
+    int adblockButtonEnd;
 
     int securityIconStart;
 
@@ -1016,6 +1114,7 @@ void ControlBar::setAddress(string addr) {
     REQUIRE_UI_THREAD();
     address_ = addr;
     setBookmarkID_(getCachedBookmarkIDByURL(addr));
+    updateAdblockButton();
     addrField_->setText(move(addr));
 }
 
@@ -1140,6 +1239,13 @@ void ControlBar::onMenuButtonPressed(weak_ptr<MenuButton> button) {
         }
     }
 
+    if(button.lock() == adblockButton_) {
+        if(optional<string> site = FilterLists::siteOfURL(address_)) {
+            FilterLists::setSiteUnblocked(*site, !FilterLists::isSiteUnblocked(*site));
+            postTask(eventHandler_, &ControlBarEventHandler::onAdblockSiteChanged);
+        }
+    }
+
     if(button.lock() == openBookmarksButton_) {
         postTask(
             eventHandler_,
@@ -1225,6 +1331,7 @@ void ControlBar::afterConstruct_(shared_ptr<ControlBar> self) {
     homeButton_ = MenuButton::create(homeIcon, self, self);
     goButton_ = MenuButton::create(goIcon, self, self);
     bookmarkToggleButton_ = MenuButton::create(bookmarkOffIcon, self, self);
+    adblockButton_ = MenuButton::create(adblockOnIcon, self, self);
     openBookmarksButton_ = MenuButton::create(openBookmarksIcon, self, self);
     findButton_ = MenuButton::create(findIcon, self, self);
     clipboardButton_ = MenuButton::create(clipboardIcon, self, self);
@@ -1263,13 +1370,24 @@ ControlBar::Layout ControlBar::layout_() {
         clipboardButtonEnabled_,
         isDownloadVisible_() ? max(88, downloadButton_->textWidth() + 12) : 0,
         findBarVisible_,
-        showSoftNavigationButtons_
+        showSoftNavigationButtons_,
+        globals->config->adblock
     );
 }
 
 void ControlBar::setBookmarkID_(optional<uint64_t> bookmarkID) {
     bookmarkID_ = bookmarkID;
     bookmarkToggleButton_->setIcon(bookmarkID_.has_value() ? bookmarkOnIcon : bookmarkOffIcon);
+}
+
+void ControlBar::updateAdblockButton() {
+    REQUIRE_UI_THREAD();
+
+    // Pages that are not on a web site (such as Browservice's own pages) show the filter as on,
+    // and the button does nothing there.
+    optional<string> site = FilterLists::siteOfURL(address_);
+    bool unblocked = site && FilterLists::isSiteUnblocked(*site);
+    adblockButton_->setIcon(unblocked ? adblockOffIcon : adblockOnIcon);
 }
 
 void ControlBar::widgetViewportUpdated_() {
@@ -1301,6 +1419,11 @@ void ControlBar::widgetViewportUpdated_() {
     bookmarkToggleButton_->setViewport(viewport.subRect(
         layout.bookmarkToggleButtonStart, layout.bookmarkToggleButtonEnd, 1, Height - 4
     ));
+    if(globals->config->adblock) {
+        adblockButton_->setViewport(viewport.subRect(
+            layout.adblockButtonStart, layout.adblockButtonEnd, 1, Height - 4
+        ));
+    }
     openBookmarksButton_->setViewport(viewport.subRect(
         layout.openBookmarksButtonStart, layout.openBookmarksButtonEnd, 1, Height - 4
     ));
@@ -1494,6 +1617,9 @@ vector<shared_ptr<Widget>> ControlBar::widgetListChildren_() {
         children.push_back(forwardButton_);
         children.push_back(refreshButton_);
         children.push_back(homeButton_);
+    }
+    if(globals->config->adblock) {
+        children.push_back(adblockButton_);
     }
     if(qualitySelector_) {
         children.push_back(qualitySelector_);

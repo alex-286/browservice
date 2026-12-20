@@ -85,6 +85,7 @@ public:
     virtual void onWindowDownloadCompleted(
         uint64_t handle, shared_ptr<CompletedDownload> file
     ) override;
+    virtual void onWindowAdblockSiteChanged(uint64_t handle) override;
     virtual bool onWindowStartFileUpload(uint64_t handle) override;
     virtual void onWindowCancelFileUpload(uint64_t handle) override;
     virtual void onWindowCreatePopupRequest(

@@ -409,6 +409,16 @@ void Server::onWindowDownloadCompleted(
     viceCtx_->putFileDownload(handle, file);
 }
 
+void Server::onWindowAdblockSiteChanged(uint64_t handle) {
+    REQUIRE_UI_THREAD();
+    REQUIRE(state_ != ShutdownComplete);
+    REQUIRE(openWindows_.count(handle));
+
+    for(const pair<const uint64_t, shared_ptr<Window>>& p : openWindows_) {
+        p.second->updateAdblockButton();
+    }
+}
+
 bool Server::onWindowStartFileUpload(uint64_t handle) {
     REQUIRE_UI_THREAD();
     REQUIRE(state_ != ShutdownComplete);

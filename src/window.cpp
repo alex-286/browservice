@@ -133,6 +133,7 @@ public:
         downloadHandler_ = window->downloadManager_->createCefDownloadHandler();
 
         lastFindID_ = -1;
+        adblockEnabled_ = false;
         certificateErrorPageSignKey_ = generateDataURLSignKey();
         fileSchemeBlockedPageSignKey_ = generateDataURLSignKey();
     }
@@ -255,6 +256,7 @@ public:
 
         if(globals->config->adblock) {
             FilterLists::enableForBrowser(browser);
+            adblockEnabled_ = true;
         }
 
         window_->updateSecurityStatus_();
@@ -514,6 +516,17 @@ public:
             return true;
         }
 
+        // Switch the filter off on the sites that the user unblocked (also called for redirects,
+        // before Chromium decides on the filter for the page)
+        if(globals->config->adblock && window_->state_ == Open && frame->IsMain()) {
+            optional<string> site = FilterLists::siteOfURL(url);
+            bool enabled = !(site && FilterLists::isSiteUnblocked(*site));
+            if(enabled != adblockEnabled_) {
+                FilterLists::setEnabledForBrowser(browser, enabled);
+                adblockEnabled_ = enabled;
+            }
+        }
+
         // Stop unencrypted pages of domains with an invalid certificate (OnLoadError shows the
         // warning page instead), unless the user followed the link on the warning page
         if(window_->state_ == Open && frame->IsMain()) {
@@ -694,6 +707,8 @@ private:
     CefRefPtr<CefDownloadHandler> downloadHandler_;
 
     int lastFindID_;
+    // Whether the filter of ad blocking is on for the next page
+    bool adblockEnabled_;
     optional<string> lastCertificateErrorURL_;
     // The unencrypted page stopped by OnBeforeBrowse, for which OnLoadError shows the warning page
     optional<string> insecureWarningPendingURL_;
@@ -835,6 +850,13 @@ void Window::navigateToURI(string uri) {
             rootWidget_->browserArea()->takeFocus();
         }
     }
+}
+
+void Window::updateAdblockButton() {
+    REQUIRE_UI_THREAD();
+    REQUIRE(state_ == Open);
+
+    rootWidget_->controlBar()->updateAdblockButton();
 }
 
 void Window::uploadFile(shared_ptr<ViceFileUpload> file) {
@@ -1173,6 +1195,20 @@ void Window::onHomeButtonPressed() {
 
     if(state_ == Open) {
         navigateToURI(globals->config->startPage);
+    }
+}
+
+void Window::onAdblockSiteChanged() {
+    REQUIRE_UI_THREAD();
+
+    if(state_ == Open) {
+        REQUIRE(eventHandler_);
+        eventHandler_->onWindowAdblockSiteChanged(handle_);
+
+        // OnBeforeBrowse switches the filter for the reloaded page.
+        if(browser_) {
+            browser_->Reload();
+        }
     }
 }
 

@@ -29,6 +29,9 @@ public:
     // -1 = back, 0 = refresh, 1 = forward.
     virtual void onNavigationButtonPressed(int direction) = 0;
     virtual void onHomeButtonPressed() = 0;
+
+    // The user switched ad blocking on or off for the site of the current page.
+    virtual void onAdblockSiteChanged() = 0;
 };
 
 class TextLayout;
@@ -63,6 +66,9 @@ public:
 
     void setPendingDownloadCount(int count);
     void setDownloadProgress(vector<int> progress);
+
+    // Shows whether ad blocking is on for the site of the current page.
+    void updateAdblockButton();
 
     // Shows "Download failed" on the download button for a few seconds.
     void showDownloadFailed();
@@ -125,6 +131,7 @@ private:
     shared_ptr<MenuButton> homeButton_;
     shared_ptr<MenuButton> goButton_;
     shared_ptr<MenuButton> bookmarkToggleButton_;
+    shared_ptr<MenuButton> adblockButton_;
     shared_ptr<MenuButton> openBookmarksButton_;
     shared_ptr<MenuButton> findButton_;
     shared_ptr<MenuButton> clipboardButton_;

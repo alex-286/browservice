@@ -30,6 +30,11 @@ public:
     virtual void onWindowDownloadCompleted(
         uint64_t handle, shared_ptr<CompletedDownload> file
     ) = 0;
+
+    // The user switched ad blocking on or off for a site, which holds for all
+    // windows; the implementation should call updateAdblockButton for them.
+    virtual void onWindowAdblockSiteChanged(uint64_t handle) = 0;
+
     virtual bool onWindowStartFileUpload(uint64_t handle) = 0;
     virtual void onWindowCancelFileUpload(uint64_t handle) = 0;
 
@@ -99,6 +104,8 @@ public:
 
     void navigateToURI(string uri);
 
+    void updateAdblockButton();
+
     void uploadFile(shared_ptr<ViceFileUpload> file);
     void cancelFileUpload();
 
@@ -134,6 +141,7 @@ public:
     virtual void onAboutButtonPressed() override;
     virtual void onNavigationButtonPressed(int direction) override;
     virtual void onHomeButtonPressed() override;
+    virtual void onAdblockSiteChanged() override;
 
     // BrowserAreaEventHandler:
     virtual void onBrowserAreaViewDirty() override;

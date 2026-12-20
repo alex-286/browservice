@@ -14,8 +14,9 @@ and the [original releases page](https://github.com/ttalvitie/browservice/releas
   sites, pages made 60 to 90 % fewer requests in our tests. Browservice downloads the lists when
   it first starts, keeps them in the folder `adblock` of its data folder and checks for new
   versions as often as each list asks (every 4 days), without downloading an unchanged list again.
-  `--adblock=no` turns ad blocking off; `--adblock-lists=URL/PATH,...` uses other lists in Adblock
-  Plus syntax instead. Blocked ads may leave empty spaces, as page elements are not hidden. See
+  A new shield button right of the bookmark button turns ad blocking off for the site of the
+  current page and its subdomains (and on again); Browservice remembers these sites. `--adblock=no` turns ad blocking
+  off everywhere; `--adblock-lists=URL/PATH,...` uses other lists in Adblock Plus syntax instead. Blocked ads may leave empty spaces, as page elements are not hidden. See
   [Ad blocking](README.md#ad-blocking) in the README. Upstream issues
   [#18](https://github.com/ttalvitie/browservice/issues/18),
   [#45](https://github.com/ttalvitie/browservice/issues/45),

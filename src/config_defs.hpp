@@ -307,8 +307,9 @@ CONF_DEF_OPT_INFO(adblock) {
     string desc() {
         return
             "if enabled, web pages cannot load ads and trackers listed in the filter lists of "
-            "--adblock-lists, which Browservice downloads and keeps up to date (needs the patched "
-            "CEF of the Browservice releases)";
+            "--adblock-lists, which Browservice downloads and keeps up to date; the shield button "
+            "in the control bar turns it off for a site (needs the patched CEF of the Browservice "
+            "releases)";
     }
     bool defaultVal() {
         return true;

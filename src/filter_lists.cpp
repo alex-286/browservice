@@ -140,6 +140,43 @@ void setPreference(const string& value) {
     }
 }
 
+fs::path unblockedSitesPath() {
+    return fs::path(globals->dotDirPath) / "adblock-unblocked-sites.txt";
+}
+
+std::set<string> readUnblockedSites() {
+    std::set<string> sites;
+    ifstream fp(unblockedSitesPath());
+    string line;
+    while(std::getline(fp, line)) {
+        if(!line.empty() && line.back() == '\r') {
+            line.pop_back();
+        }
+        if(!line.empty()) {
+            sites.insert(line);
+        }
+    }
+    return sites;
+}
+
+// Read from the file on first use.
+std::set<string>& unblockedSites() {
+    REQUIRE_UI_THREAD();
+
+    static std::set<string> sites = readUnblockedSites();
+    return sites;
+}
+
+// The site and its parent domains (example.com for www.example.com), which are the entries of
+// unblockedSites that can unblock it.
+vector<string> siteAndParents(const string& site) {
+    vector<string> ret = {site};
+    for(size_t pos = site.find('.'); pos != string::npos; pos = site.find('.', pos + 1)) {
+        ret.push_back(site.substr(pos + 1));
+    }
+    return ret;
+}
+
 }
 
 class FilterLists::Download : public CefURLRequestClient {
@@ -255,16 +292,120 @@ void FilterLists::clearPreference() {
 void FilterLists::enableForBrowser(CefRefPtr<CefBrowser> browser) {
     REQUIRE_UI_THREAD();
 
-    // The same as "Block ads on this site" in Chrome's DevTools. CEF keeps the DevTools session of
-    // ExecuteDevToolsMethod until the browser closes, so the filter stays on for all its pages.
-    CefRefPtr<CefBrowserHost> host = browser->GetHost();
-    CefRefPtr<CefDictionaryValue> params = CefDictionaryValue::Create();
-    params->SetBool("enabled", true);
     if(
-        host->ExecuteDevToolsMethod(0, "Page.enable", CefDictionaryValue::Create()) == 0 ||
-        host->ExecuteDevToolsMethod(0, "Page.setAdBlockingEnabled", params) == 0
+        browser->GetHost()->ExecuteDevToolsMethod(
+            0, "Page.enable", CefDictionaryValue::Create()
+        ) == 0
     ) {
         WARNING_LOG("Enabling ad blocking for the browser failed");
+        return;
+    }
+    setEnabledForBrowser(browser, true);
+}
+
+void FilterLists::setEnabledForBrowser(CefRefPtr<CefBrowser> browser, bool enabled) {
+    REQUIRE_UI_THREAD();
+
+    // The same as "Block ads on this site" in Chrome's DevTools. CEF keeps the DevTools session of
+    // ExecuteDevToolsMethod until the browser closes, so the setting holds for all its pages;
+    // Chromium reads it when the response of a page arrives.
+    CefRefPtr<CefDictionaryValue> params = CefDictionaryValue::Create();
+    params->SetBool("enabled", enabled);
+    if(browser->GetHost()->ExecuteDevToolsMethod(0, "Page.setAdBlockingEnabled", params) == 0) {
+        WARNING_LOG("Switching ad blocking ", enabled ? "on" : "off", " for the browser failed");
+    }
+}
+
+optional<string> FilterLists::siteOfURL(const string& url) {
+    size_t start;
+    if(url.starts_with("https://")) {
+        start = 8;
+    } else if(url.starts_with("http://")) {
+        start = 7;
+    } else {
+        return {};
+    }
+    size_t end = url.find_first_of("/?#", start);
+    if(end == string::npos) {
+        end = url.size();
+    }
+    string host = url.substr(start, end - start);
+
+    // Without user name and port; an IPv6 address keeps its colons inside the brackets.
+    size_t at = host.rfind('@');
+    if(at != string::npos) {
+        host = host.substr(at + 1);
+    }
+    size_t colon = host.rfind(':');
+    if(colon != string::npos && host.find(']', colon) == string::npos) {
+        host.resize(colon);
+    }
+    for(char& c : host) {
+        c = tolower((unsigned char)c);
+    }
+    if(host.empty()) {
+        return {};
+    }
+    return host;
+}
+
+bool FilterLists::isSiteUnblocked(const string& site) {
+    REQUIRE_UI_THREAD();
+
+    std::set<string>& sites = unblockedSites();
+    for(const string& entry : siteAndParents(site)) {
+        if(sites.count(entry)) {
+            return true;
+        }
+    }
+    return false;
+}
+
+void FilterLists::setSiteUnblocked(const string& site, bool unblocked) {
+    REQUIRE_UI_THREAD();
+
+    // Read again, as another Browservice instance or the user may have changed the file.
+    std::set<string>& sites = unblockedSites();
+    sites = readUnblockedSites();
+    if(unblocked) {
+        // "www." stays if the rest has no dot (www.localhost), so that an entry never covers a
+        // whole top-level domain.
+        string entry = site;
+        if(entry.starts_with("www.") && entry.find('.', 4) != string::npos) {
+            entry = entry.substr(4);
+        }
+        sites.insert(entry);
+        INFO_LOG("Ad blocking switched off for site ", entry, " and its subdomains");
+    } else {
+        for(const string& entry : siteAndParents(site)) {
+            if(sites.erase(entry)) {
+                INFO_LOG("Ad blocking switched on again for site ", entry, " and its subdomains");
+            }
+        }
+    }
+
+    fs::path path = unblockedSitesPath();
+    fs::path tmpPath = path;
+    tmpPath += ".tmp";
+    {
+        ofstream fp(tmpPath, ofstream::binary);
+        for(const string& item : sites) {
+            fp << item << "\n";
+        }
+        fp.close();
+        if(!fp.good()) {
+            ERROR_LOG("Writing '", pathToUTF8(tmpPath), "' failed");
+            return;
+        }
+    }
+    std::error_code ec;
+    fs::rename(tmpPath, path, ec);
+    if(ec) {
+        ERROR_LOG(
+            "Renaming '", pathToUTF8(tmpPath), "' to '", pathToUTF8(path), "' failed: ",
+            ec.message()
+        );
+        fs::remove(tmpPath, ec);
     }
 }
 

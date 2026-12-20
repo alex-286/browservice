@@ -36,6 +36,19 @@ public:
     // Switches the filter on for the pages of a new browser; call from OnAfterCreated.
     static void enableForBrowser(CefRefPtr<CefBrowser> browser);
 
+    // Switches the filter on or off for the pages that the browser loads from now on; the switch
+    // takes effect for a navigation that has not yet received its response.
+    static void setEnabledForBrowser(CefRefPtr<CefBrowser> browser, bool enabled);
+
+    // The sites on which the user switched ad blocking off with the button in the control bar.
+    // A site is the host name of a web page (http or https). Unblocking saves it without a
+    // leading "www." in the file "adblock-unblocked-sites.txt" of the dot directory, one per line,
+    // and an entry also unblocks its subdomains: unblocking www.example.com also unblocks
+    // login.example.com. Blocking a site again removes the entries that unblock it.
+    static optional<string> siteOfURL(const string& url);
+    static bool isSiteUnblocked(const string& site);
+    static void setSiteUnblocked(const string& site, bool unblocked);
+
     // Starts using the cached lists and keeping them up to date.
     void start();
 
