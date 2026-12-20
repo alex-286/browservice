@@ -4,6 +4,27 @@ Changes in the [alex-286 fork](https://github.com/alex-286/browservice) of Brows
 releases of the original project up to 0.9.12.2, see the News section of the [README](README.md)
 and the [original releases page](https://github.com/ttalvitie/browservice/releases).
 
+## Unreleased
+
+### New
+
+- Ad blocking, on by default (a change in behavior): web pages can no longer load the ads and
+  trackers listed in the filter lists EasyList and EasyPrivacy by the EasyList authors
+  (https://easylist.to/). Pages load faster and fewer images are sent to the client; on news
+  sites, pages made 60 to 90 % fewer requests in our tests. Browservice downloads the lists when
+  it first starts, keeps them in the folder `adblock` of its data folder and checks for new
+  versions as often as each list asks (every 4 days), without downloading an unchanged list again.
+  `--adblock=no` turns ad blocking off; `--adblock-lists=URL/PATH,...` uses other lists in Adblock
+  Plus syntax instead. Blocked ads may leave empty spaces, as page elements are not hidden. See
+  [Ad blocking](README.md#ad-blocking) in the README. Upstream issues
+  [#18](https://github.com/ttalvitie/browservice/issues/18),
+  [#45](https://github.com/ttalvitie/browservice/issues/45),
+  [#110](https://github.com/ttalvitie/browservice/issues/110) and
+  [#127](https://github.com/ttalvitie/browservice/issues/127).
+- The patched CEF has a new patch that passes the lists to Chromium's subresource filter, so this
+  release comes with new patched CEF tarballs; Browservice built against older ones or a stock CEF
+  starts as before, but does not block with these lists.
+
 ## 0.9.14.0 (2026-12-19)
 
 Faster browsing, above all on slow clients and slow connections: Browservice sends only the parts

@@ -1,6 +1,7 @@
 import base64
 import ctypes
 import datetime
+import http.server
 import imageio.v3
 import io
 import numpy as np
@@ -11,6 +12,7 @@ import socketserver
 import subprocess
 import sys
 import tempfile
+import threading
 import time
 import traceback
 import urllib.request
@@ -52,6 +54,27 @@ def launch_browservice(args, popen_kwargs={}):
 
     return (process, {"cleanup": cleanup, "ctrlc": ctrlc})
 
+def start_http_server(files):
+    # Serves files (a dict from path to (content type, data)) on a free port of 127.0.0.1 in a
+    # background thread.
+    class Handler(http.server.BaseHTTPRequestHandler):
+        def do_GET(self):
+            if self.path not in files:
+                self.send_error(404)
+                return
+            (content_type, data) = files[self.path]
+            self.send_response(200)
+            self.send_header("Content-Type", content_type)
+            self.send_header("Content-Length", str(len(data)))
+            self.end_headers()
+            self.wfile.write(data)
+        def log_message(self, format, *args):
+            pass
+
+    server = http.server.ThreadingHTTPServer(("127.0.0.1", 0), Handler)
+    threading.Thread(target=server.serve_forever, daemon=True).start()
+    return server
+
 def version_test(browservice_path):
     log(f"Running version test")
 
@@ -78,8 +101,36 @@ def browser_test(browservice_path, allow_online):
         port = server.server_address[1]
     log(f"Using port {port}")
 
-    log(f"Running browservice with --vice-opt-http-listen-addr=127.0.0.1:{port}")
-    (process, process_funcs) = launch_browservice([browservice_path, f"--vice-opt-http-listen-addr=127.0.0.1:{port}"])
+    # For the ad blocking test: a local filter list with one rule, and a local web server for the
+    # page with an image that the rule blocks. The test image is added to the files later.
+    adblock_list_dir = tempfile.TemporaryDirectory()
+    adblock_list_path = os.path.join(adblock_list_dir.name, "adblock-test.txt")
+    with open(adblock_list_path, "w") as fp:
+        fp.write("[Adblock Plus 2.0]\n! Browservice smoke test\n/adimage.$image\n")
+    ad_color = [214, 39, 40]
+    ad_img_data = io.BytesIO()
+    imageio.v3.imwrite(ad_img_data, np.full((100, 300, 3), ad_color, dtype=np.uint8), format="png", extension=".png")
+    http_files = {
+        "/adblock.html": ("text/html", b"""<!DOCTYPE html>
+<html><head><script>
+function showTestImage() {
+    var img = document.createElement("img");
+    img.src = "/image.png";
+    img.style.display = "block";
+    document.body.appendChild(img);
+}
+</script></head>
+<body style="margin: 0;"><img src="/adimage.png" style="display: block;" onload="showTestImage();" onerror="showTestImage();"></body></html>
+"""),
+        "/adimage.png": ("image/png", ad_img_data.getvalue()),
+    }
+    http_server = start_http_server(http_files)
+    http_prefix = f"http://127.0.0.1:{http_server.server_address[1]}"
+    log(f"Serving the ad blocking test page at {http_prefix}/adblock.html")
+
+    browservice_args = [f"--vice-opt-http-listen-addr=127.0.0.1:{port}", f"--adblock-lists={adblock_list_path}"]
+    log(f"Running browservice with {' '.join(browservice_args)}")
+    (process, process_funcs) = launch_browservice([browservice_path] + browservice_args)
 
     try:
         prefix = f"http://127.0.0.1:{port}"
@@ -189,7 +240,7 @@ def browser_test(browservice_path, allow_online):
                     fail(f"Fetched image has incorrect shape {img.shape}")
 
                 if criterion(img):
-                    break
+                    return img
 
                 if attempt_count >= 50:
                     fail(f"Image did not fulfill criterion, attempt count limit exhausted")
@@ -250,6 +301,22 @@ def browser_test(browservice_path, allow_online):
             return result
         wait_image(test_image_color_criterion)
         log(f"Image with content area containing the test image colors received")
+
+        log(f"Navigating browser to an empty page, so that the test image is gone")
+        goto_url("about:blank")
+        wait_image(empty_page_brightness_distribution_criterion)
+
+        log(f"Navigating browser to the ad blocking test page, which shows the test image after its ad image has loaded or failed")
+        test_img_data = io.BytesIO()
+        imageio.v3.imwrite(test_img_data, test_img, format="png", extension=".png")
+        http_files["/image.png"] = ("image/png", test_img_data.getvalue())
+        goto_url(f"{http_prefix}/adblock.html")
+        img = wait_image(test_image_color_criterion)
+        ad_pixel_count = int(np.sum(np.all(img == np.reshape(np.array(ad_color), (1, 1, 3)).astype(np.uint8), 2)))
+        log(f"The image has {ad_pixel_count} pixels of the ad image color")
+        if ad_pixel_count >= 1000:
+            fail(f"Ad blocking did not block the ad image")
+        log(f"Ad blocking blocked the ad image")
 
         log(f"Sending Ctrl+C to Browservice and waiting for it to terminate")
         process_funcs["ctrlc"]()

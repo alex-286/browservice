@@ -1,0 +1,5 @@
+[Adblock Plus 2.0]
+! Title: Browservice test list
+! Blocks the hidden image of the ad blocking step in index.html without internet access, with the
+! same rule as EasyList: start Browservice with --adblock-lists=/absolute/path/to/adblock-test.txt
+/adimage.$image

@@ -1,4 +1,5 @@
 #include "about.hpp"
+#include "filter_lists.hpp"
 #include "globals.hpp"
 #include "server.hpp"
 #include "scheme.hpp"
@@ -102,6 +103,11 @@ public:
         REQUIRE_UI_THREAD();
         REQUIRE(initialized_);
 
+        if(filterLists_) {
+            filterLists_->shutdown();
+            filterLists_.reset();
+        }
+
         if(server_) {
             server_->shutdown();
         } else {
@@ -157,6 +163,17 @@ public:
             commandLine->AppendSwitch("force-prefers-reduced-motion");
         }
 
+        // Chromium indexes new filter lists for ad blocking only once it considers its startup
+        // complete, which is after the first page has loaded, so that page would not be
+        // filtered. Browservice opens no page before a client connects, so let the startup be
+        // complete at the first idle moment instead.
+        if(globals->config->adblock) {
+            addToFeatureList(
+                commandLine, "enable-features",
+                "ImprovedStartupBestEffortDelay:StartupDelayVisibleTabTimeout/0s"
+            );
+        }
+
         for(const pair<string, optional<string>>& arg : globals->config->chromiumArgs) {
             if(arg.second && isFeatureListSwitch(arg.first)) {
                 addToFeatureList(commandLine, arg.first, *arg.second);
@@ -175,6 +192,18 @@ public:
     }
 
     // CefBrowserProcessHandler (may be used with initialized_ = false in other processes):
+    virtual void OnRegisterCustomPreferences(
+        cef_preferences_type_t type,
+        CefRawPtr<CefPreferenceRegistrar> registrar
+    ) override {
+        if(!initialized_) {
+            return;
+        }
+
+        if(type == CEF_PREFERENCES_TYPE_GLOBAL) {
+            FilterLists::registerPreference(registrar);
+        }
+    }
     virtual void OnContextInitialized() override {
         if(!initialized_) {
             return;
@@ -182,6 +211,13 @@ public:
 
         REQUIRE_UI_THREAD();
         REQUIRE(!server_);
+
+        if(!globals->config->adblock) {
+            FilterLists::clearPreference();
+        } else if(!shutdown_) {
+            filterLists_ = FilterLists::create(globals->config->adblockLists);
+            filterLists_->start();
+        }
 
         CefRefPtr<BrowserviceSchemeHandlerFactory> schemeHandlerFactory = new BrowserviceSchemeHandlerFactory();
         CefRegisterSchemeHandlerFactory("browservice", "", schemeHandlerFactory);
@@ -210,6 +246,7 @@ public:
 
 private:
     bool initialized_;
+    shared_ptr<FilterLists> filterLists_;
     shared_ptr<Server> server_;
     CefRequestContextSettings requestContextSettings_;
     shared_ptr<AppServerEventHandler> serverEventHandler_;

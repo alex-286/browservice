@@ -26,6 +26,8 @@ Browservice uses GNU FriBidi, which is licensed under the GNU Lesser General Pub
 Browservice uses the tiny SHA3 implementation by Markku-Juhani O. Saarinen, which is licensed under the MIT license.
 
 Browservice uses libX11, which is licensed under the MIT license.
+
+For ad blocking, Browservice downloads the filter lists EasyList and EasyPrivacy by the EasyList authors (https://easylist.to/), which are licensed under the GNU General Public License version 3 or later and the Creative Commons Attribution-ShareAlike 3.0 Unported license or later.
 )DELIM";
 
 }

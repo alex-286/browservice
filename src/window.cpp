@@ -2,6 +2,7 @@
 
 #include "about.hpp"
 #include "data_url.hpp"
+#include "filter_lists.hpp"
 #include "globals.hpp"
 #include "key.hpp"
 #include "root_widget.hpp"
@@ -251,6 +252,10 @@ public:
 
         window_->browser_ = browser;
         window_->rootWidget_->browserArea()->setBrowser(browser);
+
+        if(globals->config->adblock) {
+            FilterLists::enableForBrowser(browser);
+        }
 
         window_->updateSecurityStatus_();
 

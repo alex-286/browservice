@@ -18,7 +18,9 @@
     CONF_FOREACH_OPT_ITEM(browserFontRenderMode) \
     CONF_FOREACH_OPT_ITEM(certificateCheckExceptions) \
     CONF_FOREACH_OPT_ITEM(showControlBar) \
-    CONF_FOREACH_OPT_ITEM(reducedMotion)
+    CONF_FOREACH_OPT_ITEM(reducedMotion) \
+    CONF_FOREACH_OPT_ITEM(adblock) \
+    CONF_FOREACH_OPT_ITEM(adblockLists)
 
 CONF_DEF_OPT_INFO(vicePlugin) {
     const char* name = "vice-plugin";
@@ -296,5 +298,72 @@ CONF_DEF_OPT_INFO(reducedMotion) {
     }
     bool defaultVal() {
         return true;
+    }
+};
+
+CONF_DEF_OPT_INFO(adblock) {
+    const char* name = "adblock";
+    const char* valSpec = "YES/NO";
+    string desc() {
+        return
+            "if enabled, web pages cannot load ads and trackers listed in the filter lists of "
+            "--adblock-lists, which Browservice downloads and keeps up to date (needs the patched "
+            "CEF of the Browservice releases)";
+    }
+    bool defaultVal() {
+        return true;
+    }
+};
+
+CONF_DEF_OPT_INFO(adblockLists) {
+    const char* name = "adblock-lists";
+    const char* valSpec = "URL/PATH,...";
+    string desc() {
+        return
+            "comma-separated filter lists in Adblock Plus syntax for --adblock: http:// or https:// "
+            "URLs, downloaded again as often as each list asks (usually every few days), or "
+            "absolute paths of local files, checked for changes every minute; the default lists "
+            "are by the EasyList authors (https://easylist.to/)";
+    }
+    string defaultValStr() {
+        return "default: EasyList, EasyPrivacy";
+    }
+    vector<string> defaultVal() {
+        return {
+            "https://easylist.to/easylist/easylist.txt",
+            "https://easylist.to/easylist/easyprivacy.txt"
+        };
+    }
+    optional<vector<string>> parse(string str) {
+        optional<vector<string>> empty;
+        vector<string> ret;
+
+        size_t start = 0;
+        while(true) {
+            size_t end = str.find(',', start);
+            if(end == string::npos) {
+                end = str.size();
+            }
+            string item = str.substr(start, end - start);
+
+            bool isURL = item.starts_with("http://") || item.starts_with("https://");
+#ifdef _WIN32
+            bool isAbsolutePath =
+                (item.size() >= 3 && item[1] == ':' && (item[2] == '\\' || item[2] == '/')) ||
+                item.starts_with("\\\\");
+#else
+            bool isAbsolutePath = item.starts_with("/");
+#endif
+            if(!isURL && !isAbsolutePath) {
+                return empty;
+            }
+            ret.push_back(item);
+
+            if(end == str.size()) {
+                break;
+            }
+            start = end + 1;
+        }
+        return ret;
     }
 };

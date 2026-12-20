@@ -9,3 +9,5 @@ python3 -m http.server
 ```
 
 This will listen on all interfaces for connections on port 8000. If the HTTP server is running on the same machine as Browservice, the URL is `http://localhost:8000/` (it might make sense to use this as the initial page using the `--start-page` flag for Browservice).
+
+The ad blocking step needs the filter lists, which Browservice downloads from the internet. To test without internet access, start Browservice with `--adblock-lists=` followed by the absolute path of `adblock-test.txt` in this directory.

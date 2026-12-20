@@ -43,6 +43,8 @@ public:
     const set<string> certificateCheckExceptions;
     const bool showControlBar;
     const bool reducedMotion;
+    const bool adblock;
+    const vector<string> adblockLists;
 };
 
 }

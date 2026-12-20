@@ -124,6 +124,7 @@ The current features of Browservice include the following:
 - SSL/TLS certificate checking exceptions using the `--certificate-check-exceptions` command line option
 - Hiding the control bar for kiosk mode software by setting `--show-control-bar=no`
 - Fewer animations: web pages are told that the user prefers reduced motion, so pages that honor it skip decorative animations and fewer images are sent to the client (on by default; `--reduced-motion=no` turns it off)
+- Ad blocking: web pages cannot load the ads and trackers of the filter lists EasyList and EasyPrivacy, which Browservice keeps up to date (on by default; see [Ad blocking](#ad-blocking))
 
 The following features are currently missing but could be implemented in future versions:
 
@@ -290,6 +291,15 @@ browservice.exe --help
 ```
 
 On Linux, you might get better graphics performance using the command line option `--chromium-args=use-gl=desktop`; see the [troubleshooting](#troubleshooting) section for more information.
+
+#### Ad blocking
+
+Browservice blocks ads and trackers by default: web pages cannot load the images, scripts and other files listed in the filter lists [EasyList and EasyPrivacy](https://easylist.to/) by the EasyList authors. Pages load faster and fewer images are sent to the client; on news sites, pages made 60 to 90 % fewer requests in our tests. Browservice does not hide page elements, so a blocked ad may leave an empty space.
+
+- **Turning it off**: start Browservice with `--adblock=no`. If a site does not work with ad blocking, please [report it](https://github.com/alex-286/browservice/issues).
+- **Downloads**: Browservice downloads the lists from easylist.to when it starts for the first time and keeps them in the folder `adblock` of its data folder (`~/.browservice` on Linux and in the bookmark volume of the Docker image, `%APPDATA%\Browservice` on Windows). Afterwards, it checks for a new version as often as each list asks (every 4 days for these two, plus a random delay); an unchanged list is not downloaded again. Until the first download has finished, pages are not filtered. The downloads use the same internet connection and proxy settings as the browser.
+- **Other lists**: `--adblock-lists=URL/PATH,...` replaces the default lists with one or more lists in Adblock Plus syntax, separated by commas without spaces. Each is an `http://` or `https://` URL or the absolute path of a local file (checked for changes every minute; with Docker, the path in the container, so mount the file there). To keep the default lists, name them too. For example, to add EasyList Germany: `--adblock-lists=https://easylist.to/easylist/easylist.txt,https://easylist.to/easylist/easyprivacy.txt,https://easylist.to/easylistgermany/easylistgermany.txt`. Element hiding rules (`##`) are skipped.
+- **Patched CEF needed**: the lists are passed to the subresource filter of the embedded Chromium by a patch in the CEF builds of the Browservice releases (see [BUILD.md](BUILD.md)). Built against a stock CEF, Browservice ignores the lists, and Chromium blocks only with Google's ad list, if its component updater has installed one.
 
 ## Browser usage
 
