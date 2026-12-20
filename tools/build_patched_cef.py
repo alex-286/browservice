@@ -529,8 +529,318 @@ CSTRING_BUILDER_CC_HEADER_CODE = b"""\
 
 """
 
+FILTER_LISTS_H_CODE = b"""\
+// Browservice patch (tools/build_patched_cef.py in Browservice): lets Browservice choose the
+// filter lists of the subresource filter instead of Google's ruleset.
+
+#ifndef CHROME_BROWSER_COMPONENT_UPDATER_BROWSERVICE_FILTER_LISTS_H_
+#define CHROME_BROWSER_COMPONENT_UPDATER_BROWSERVICE_FILTER_LISTS_H_
+
+namespace component_updater {
+
+// Starts following Browservice's filter list preference. Does nothing if the application did not
+// register the preference.
+void StartBrowserviceFilterLists();
+
+// Returns true while Browservice's filter lists replace Google's ruleset.
+bool BrowserviceFilterListsActive();
+
+}  // namespace component_updater
+
+#endif  // CHROME_BROWSER_COMPONENT_UPDATER_BROWSERVICE_FILTER_LISTS_H_
+"""
+
+FILTER_LISTS_CC_CODE = b"""\
+// Browservice patch (tools/build_patched_cef.py in Browservice): lets Browservice choose the
+// filter lists of the subresource filter instead of Google's ruleset.
+//
+// Browservice registers the global preference kFilterListsPref through CEF's public API
+// (CefBrowserProcessHandler::OnRegisterCustomPreferences) and sets it to a version on the first
+// line, followed by the path of one filter list (Adblock Plus syntax, e.g. EasyList) per line.
+// Each new version is converted to the unindexed ruleset format on a background sequence and
+// handed to the RulesetService, which indexes it and publishes it to the renderers. Pages loaded
+// afterwards use it; open pages keep the ruleset they started with. While the preference is set,
+// the component installer ignores Google's ruleset.
+//
+// The filter only blocks in pages for which it is activated; Browservice activates it per browser
+// with the DevTools method Page.setAdBlockingEnabled.
+
+#include "chrome/browser/component_updater/browservice_filter_lists.h"
+
+#include <optional>
+#include <string>
+#include <string_view>
+#include <vector>
+
+#include "base/files/file_enumerator.h"
+#include "base/files/file_path.h"
+#include "base/files/file_util.h"
+#include "base/functional/bind.h"
+#include "base/logging.h"
+#include "base/no_destructor.h"
+#include "base/path_service.h"
+#include "base/strings/string_split.h"
+#include "base/strings/string_util.h"
+#include "base/task/sequenced_task_runner.h"
+#include "base/task/thread_pool.h"
+#include "base/threading/scoped_blocking_call.h"
+#include "base/time/time.h"
+#include "chrome/browser/browser_process.h"
+#include "chrome/common/chrome_paths.h"
+#include "components/prefs/pref_change_registrar.h"
+#include "components/prefs/pref_service.h"
+#include "components/subresource_filter/content/browser/ruleset_service.h"
+#include "components/subresource_filter/core/browser/ruleset_version.h"
+#include "components/subresource_filter/core/common/unindexed_ruleset.h"
+#include "components/subresource_filter/tools/rule_parser/rule.h"
+#include "components/subresource_filter/tools/rule_parser/rule_parser.h"
+#include "third_party/protobuf/src/google/protobuf/io/zero_copy_stream_impl_lite.h"
+
+namespace component_updater {
+
+namespace {
+
+constexpr char kFilterListsPref[] = "browservice.filter_lists";
+
+// Content versions of Browservice's lists start with this, so they never equal Google's.
+constexpr char kVersionPrefix[] = "browservice-";
+
+// A conversion without URL rules is treated as broken (for example an HTML error page saved as a
+// list), and the current ruleset stays. Browservice rejects such downloads already, and its users
+// may give a short list of their own.
+constexpr size_t kMinUrlRules = 1;
+
+struct FilterLists {
+  std::string version;
+  std::vector<base::FilePath> paths;
+};
+
+// Returns local state if the application registered kFilterListsPref, otherwise nullptr.
+PrefService* GetLocalStateWithPref() {
+  PrefService* local_state = g_browser_process->local_state();
+  if (!local_state || !local_state->FindPreference(kFilterListsPref)) {
+    return nullptr;
+  }
+  return local_state;
+}
+
+std::optional<FilterLists> ReadFilterListsPref() {
+  PrefService* local_state = GetLocalStateWithPref();
+  if (!local_state) {
+    return std::nullopt;
+  }
+  std::vector<std::string> lines =
+      base::SplitString(local_state->GetString(kFilterListsPref), "\\n",
+                        base::TRIM_WHITESPACE, base::SPLIT_WANT_NONEMPTY);
+  // The version names a file, so it is limited to safe characters.
+  if (lines.size() < 2 ||
+      !base::ContainsOnlyChars(lines[0],
+                               "0123456789abcdefghijklmnopqrstuvwxyz"
+                               "ABCDEFGHIJKLMNOPQRSTUVWXYZ.-_")) {
+    return std::nullopt;
+  }
+  FilterLists lists;
+  lists.version = kVersionPrefix + lines[0];
+  for (size_t i = 1; i < lines.size(); ++i) {
+    lists.paths.push_back(base::FilePath::FromUTF8Unsafe(lines[i]));
+  }
+  return lists;
+}
+
+// Converts the lists to an unindexed ruleset file in `dir`, named after the version, and deletes
+// the older files there. Returns an empty path on failure.
+base::FilePath ConvertFilterLists(const FilterLists& lists,
+                                  const base::FilePath& dir) {
+  base::ScopedBlockingCall scoped_blocking_call(FROM_HERE,
+                                                base::BlockingType::MAY_BLOCK);
+  base::TimeTicks start = base::TimeTicks::Now();
+  std::string ruleset;
+  size_t url_rules = 0;
+  size_t skipped_rules = 0;
+  {
+    google::protobuf::io::StringOutputStream stream(&ruleset);
+    subresource_filter::UnindexedRulesetWriter writer(&stream);
+    subresource_filter::RuleParser parser;
+    for (const base::FilePath& path : lists.paths) {
+      std::string text;
+      if (!base::ReadFileToString(path, &text)) {
+        LOG(ERROR) << "Browservice filter lists: cannot read " << path;
+        return base::FilePath();
+      }
+      for (std::string_view line :
+           base::SplitStringPiece(text, "\\n", base::TRIM_WHITESPACE,
+                                  base::SPLIT_WANT_NONEMPTY)) {
+        switch (parser.Parse(line)) {
+          case url_pattern_index::proto::RULE_TYPE_URL:
+            if (!writer.AddUrlRule(parser.url_rule().ToProtobuf())) {
+              LOG(ERROR) << "Browservice filter lists: writing failed";
+              return base::FilePath();
+            }
+            ++url_rules;
+            break;
+          case url_pattern_index::proto::RULE_TYPE_COMMENT:
+            break;
+          default:
+            // Element hiding rules and syntax the subresource filter does not support.
+            ++skipped_rules;
+            break;
+        }
+      }
+    }
+    if (!writer.Finish()) {
+      LOG(ERROR) << "Browservice filter lists: writing failed";
+      return base::FilePath();
+    }
+  }
+  if (url_rules < kMinUrlRules) {
+    LOG(ERROR) << "Browservice filter lists: only " << url_rules
+               << " URL rules; keeping the current ruleset";
+    return base::FilePath();
+  }
+
+  if (!base::CreateDirectory(dir)) {
+    LOG(ERROR) << "Browservice filter lists: cannot create " << dir;
+    return base::FilePath();
+  }
+  base::FileEnumerator old_files(dir, false, base::FileEnumerator::FILES);
+  for (base::FilePath old_file = old_files.Next(); !old_file.empty();
+       old_file = old_files.Next()) {
+    base::DeleteFile(old_file);
+  }
+  base::FilePath ruleset_path = dir.AppendASCII(lists.version);
+  if (!base::WriteFile(ruleset_path, ruleset)) {
+    LOG(ERROR) << "Browservice filter lists: cannot write " << ruleset_path;
+    return base::FilePath();
+  }
+  LOG(INFO) << "Browservice filter lists: " << lists.version << ": "
+            << url_rules << " URL rules (" << skipped_rules
+            << " other rules skipped) from " << lists.paths.size()
+            << " lists converted in "
+            << (base::TimeTicks::Now() - start).InMilliseconds() << " ms";
+  return ruleset_path;
+}
+
+void PublishRuleset(const std::string& version,
+                    const base::FilePath& ruleset_path) {
+  subresource_filter::RulesetService* ruleset_service =
+      g_browser_process->subresource_filter_ruleset_service();
+  if (ruleset_path.empty() || !ruleset_service) {
+    return;
+  }
+  subresource_filter::UnindexedRulesetInfo ruleset_info;
+  ruleset_info.content_version = version;
+  ruleset_info.ruleset_path = ruleset_path;
+  ruleset_service->IndexAndStoreAndPublishRulesetIfNeeded(ruleset_info);
+}
+
+void OnFilterListsPrefChanged() {
+  std::optional<FilterLists> lists = ReadFilterListsPref();
+  subresource_filter::RulesetService* ruleset_service =
+      g_browser_process->subresource_filter_ruleset_service();
+  if (!lists || !ruleset_service ||
+      ruleset_service->GetMostRecentlyIndexedVersion().content_version ==
+          lists->version) {
+    return;
+  }
+  base::FilePath dir;
+  if (!base::PathService::Get(chrome::DIR_USER_DATA, &dir)) {
+    return;
+  }
+  // One sequence, so that conversions never overlap. USER_VISIBLE, because BEST_EFFORT tasks
+  // wait until Chromium considers startup complete, and the first pages should be filtered too.
+  static base::NoDestructor<scoped_refptr<base::SequencedTaskRunner>>
+      task_runner(base::ThreadPool::CreateSequencedTaskRunner(
+          {base::MayBlock(), base::TaskPriority::USER_VISIBLE,
+           base::TaskShutdownBehavior::SKIP_ON_SHUTDOWN}));
+  (*task_runner)
+      ->PostTaskAndReplyWithResult(
+          FROM_HERE,
+          base::BindOnce(&ConvertFilterLists, *lists,
+                         dir.AppendASCII("Browservice Filter Lists")),
+          base::BindOnce(&PublishRuleset, lists->version));
+}
+
+}  // namespace
+
+void StartBrowserviceFilterLists() {
+  PrefService* local_state = GetLocalStateWithPref();
+  if (!local_state) {
+    return;
+  }
+  static base::NoDestructor<PrefChangeRegistrar> registrar;
+  registrar->Init(local_state);
+  registrar->Add(kFilterListsPref,
+                 base::BindRepeating(&OnFilterListsPrefChanged));
+  OnFilterListsPrefChanged();
+}
+
+bool BrowserviceFilterListsActive() {
+  return ReadFilterListsPref().has_value();
+}
+
+}  // namespace component_updater
+"""
+
+# Text replacements in Chromium files for the filter lists, as (original, replacement) pairs;
+# each original must occur exactly once. Every replacement contains the word "Browservice", which
+# read_original uses to recognize a patched file.
+FILTER_LISTS_BUILD_GN_REPLACEMENTS = [
+    (
+        b'    "subresource_filter_component_installer.cc",\n',
+        b'    # Browservice: its own filter lists for the subresource filter.\n'
+        b'    "browservice_filter_lists.cc",\n'
+        b'    "browservice_filter_lists.h",\n'
+        b'    "subresource_filter_component_installer.cc",\n'
+    ),
+    (
+        b'    "//components/subresource_filter/core/browser",\n',
+        b'    "//components/subresource_filter/core/browser",\n'
+        b'    # Browservice: converting filter lists to the ruleset format.\n'
+        b'    "//components/subresource_filter/core/common",\n'
+        b'    "//components/subresource_filter/tools/rule_parser",\n'
+        b'    "//third_party/protobuf:protobuf_lite",\n'
+    ),
+]
+
+FILTER_LISTS_INSTALLER_CC_REPLACEMENTS = [
+    (
+        b'#include "chrome/browser/component_updater/subresource_filter_component_installer.h"\n',
+        b'#include "chrome/browser/component_updater/subresource_filter_component_installer.h"\n'
+        b'\n'
+        b'#include "chrome/browser/component_updater/browservice_filter_lists.h"\n'
+    ),
+    (
+        b'  CHECK(!install_dir.empty(), base::NotFatalUntil::M161);\n',
+        b'  CHECK(!install_dir.empty(), base::NotFatalUntil::M161);\n'
+        b'  // Browservice: its own filter lists replace Google\'s ruleset.\n'
+        b'  if (BrowserviceFilterListsActive()) {\n'
+        b'    return;\n'
+        b'  }\n'
+    ),
+]
+
+# Started next to the component registration, not by it: --disable-component-update (used by the
+# Docker image) skips the registration entirely.
+FILTER_LISTS_BROWSER_MAIN_CC_REPLACEMENTS = [
+    (
+        b'#include "chrome/browser/component_updater/registration.h"\n',
+        b'#include "chrome/browser/component_updater/browservice_filter_lists.h"\n'
+        b'#include "chrome/browser/component_updater/registration.h"\n'
+    ),
+    (
+        b'  // Needs to be done before PostProfileInit, since the SODA Installer setup is\n',
+        b'  // Browservice: its own filter lists, also with --disable-component-update.\n'
+        b'  component_updater::StartBrowserviceFilterLists();\n'
+        b'\n'
+        b'  // Needs to be done before PostProfileInit, since the SODA Installer setup is\n'
+    ),
+]
+
 def embed(data):
     return "b64decode(\"" + b64encode(data).decode("ASCII") + "\")"
+
+def embed_replacements(replacements):
+    return "[" + ", ".join("(" + embed(old) + ", " + embed(new) + ")" for old, new in replacements) + "]"
 
 PATCHER_SCRIPT = """\
 import os
@@ -559,6 +869,17 @@ def read_original(path):
     with open(backup_path, "wb") as fp:
         fp.write(code)
     return code
+
+def replace_in_original(path, replacements):
+    # Applies (original, replacement) pairs to the unpatched contents of a file. Each original text
+    # must occur exactly once; otherwise the patch no longer fits this Chromium version.
+    code = read_original(path)
+    for old, new in replacements:
+        if code.count(old) != 1:
+            fail(f"'{path}' does not contain {old!r} exactly once; the patch must be updated for this Chromium version")
+        code = code.replace(old, new)
+    with open(path, "wb") as fp:
+        fp.write(code)
 
 def run(cef_src_dir):
     log(f"Applying Browservice-specific CEF/Chromium patches to '{cef_src_dir}' and its parent directory")
@@ -600,6 +921,20 @@ def run(cef_src_dir):
         fp.write(""" + embed(CSTRING_BUILDER_CC_HEADER_CODE) + """)
         fp.write(old_code)
 
+    component_updater_dir = os.path.join(cef_src_dir, "..", "chrome", "browser", "component_updater")
+    for filename, code in [("browservice_filter_lists.h", """ + embed(FILTER_LISTS_H_CODE) + """), ("browservice_filter_lists.cc", """ + embed(FILTER_LISTS_CC_CODE) + """)]:
+        path = os.path.join(component_updater_dir, filename)
+        log(f"Writing '{path}' for the Browservice filter lists")
+        with open(path, "wb") as fp:
+            fp.write(code)
+    for path, replacements in [
+        (os.path.join(component_updater_dir, "BUILD.gn"), """ + embed_replacements(FILTER_LISTS_BUILD_GN_REPLACEMENTS) + """),
+        (os.path.join(component_updater_dir, "subresource_filter_component_installer.cc"), """ + embed_replacements(FILTER_LISTS_INSTALLER_CC_REPLACEMENTS) + """),
+        (os.path.join(cef_src_dir, "..", "chrome", "browser", "chrome_browser_main.cc"), """ + embed_replacements(FILTER_LISTS_BROWSER_MAIN_CC_REPLACEMENTS) + """),
+    ]:
+        log(f"Hooking the Browservice filter lists into '{path}'")
+        replace_in_original(path, replacements)
+
     log("Browservice-specific CEF/Chromium patches applied successfully")
 
 def check_only_compile(run_command, chromium_src_dir, build_path):
@@ -614,6 +949,9 @@ def check_only_compile(run_command, chromium_src_dir, build_path):
         "ui/base/clipboard/clipboard_" + ("win" if is_windows else "ozone") + ".cc",
         "ui/gfx/font_render_params_" + ("win" if is_windows else "linux") + ".cc",
         "base/allocator/partition_allocator/src/partition_alloc/partition_alloc_base/strings/cstring_builder.cc",
+        "chrome/browser/component_updater/browservice_filter_lists.cc",
+        "chrome/browser/component_updater/subresource_filter_component_installer.cc",
+        "chrome/browser/chrome_browser_main.cc",
     ]
     # automate-git.py runs commands through cmd.exe on Windows, where ^ is the escape character.
     caret = "^^" if is_windows else "^"

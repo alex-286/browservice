@@ -4,7 +4,7 @@ This file contains building instructions for Linux. For building on Windows, see
 
 ## Obtaining patched CEF
 
-Browservice is built on a patched version of CEF (Chromium Embedded Framework); the patches are needed to make the embedded Chromium use an in-memory text-only clipboard that Browservice can access instead of the system clipboard, and also enable font rendering options different from the defaults for the system.
+Browservice is built on a patched version of CEF (Chromium Embedded Framework); the patches are needed to make the embedded Chromium use an in-memory text-only clipboard that Browservice can access instead of the system clipboard, enable font rendering options different from the defaults for the system, and pass the filter lists of Browservice's ad blocking to Chromium's subresource filter.
 
 Building CEF includes building Chromium, which means it takes a lot of memory, disk space and time. This can be avoided by using a prebuilt tarball (name starts with `patched_cef_`) distributed in the [Releases](https://github.com/ttalvitie/browservice/releases) page (starting from Browservice v0.9.9.2). The rest of this section describes the other alternative: building the patched CEF yourself.
 
