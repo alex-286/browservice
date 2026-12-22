@@ -4,6 +4,18 @@ Changes in the [alex-286 fork](https://github.com/alex-286/browservice) of Brows
 releases of the original project up to 0.9.12.2, see the News section of the [README](README.md)
 and the [original releases page](https://github.com/ttalvitie/browservice/releases).
 
+## Unreleased
+
+### Fixes
+
+- With `--vice-opt-navigation-forwarding=no`, the control bar now shows its Back, Forward,
+  Refresh and Home buttons. The browser's own Back and Forward buttons do not reach Browservice
+  without navigation forwarding, but the bar still hid its buttons, so there was no way to go
+  back a page unless `--show-soft-navigation-buttons=yes` was given as well. That option still
+  overrides the choice. Turning navigation forwarding off helps browsers that show a blank page
+  instead of Browservice, such as Chrome and Firefox on iOS 12
+  ([#1](https://github.com/alex-286/browservice/issues/1)).
+
 ## 0.9.14.0 (2026-12-19)
 
 Faster browsing, above all on slow clients and slow connections: Browservice sends only the parts

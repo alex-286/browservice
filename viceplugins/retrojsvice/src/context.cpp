@@ -362,7 +362,9 @@ int Context::PluginNavigationControlSupportQuery_query() {
     APILock apiLock(this);
     REQUIRE(!threadRunningPumpEvents);
 
-    return 1;
+    // Without navigation forwarding, the client's back and forward buttons do not reach the
+    // program, so the program should show its own
+    return setupNavigationForwarding_ ? 1 : 0;
 }
 
 void Context::start(
