@@ -157,6 +157,10 @@ vector<string> splitStr(
 
 bool isNonEmptyNumericStr(const string& str);
 
+// Decodes the percent escapes (such as %20) in the string; invalid escapes stay
+// as they are.
+string percentDecode(const string& str);
+
 // Helper class for defining visitors for variants
 template<class... T> struct Overloaded : T... { using T::operator()...; };
 template<class... T> Overloaded(T...) -> Overloaded<T...>;

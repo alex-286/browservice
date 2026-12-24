@@ -256,6 +256,11 @@ void Window::handleHTTPRequest(MCE, shared_ptr<HTTPRequest> request) {
             handleGotoURIRequest_(mce, request, subPath);
             return;
         }
+        // Used by the address bar of the main page
+        if(method == "GET" && pathBase == "goto-encoded") {
+            handleGotoURIRequest_(mce, request, percentDecode(subPath));
+            return;
+        }
     }
 
     request->sendTextResponse(400, "ERROR: Invalid request URI or method");

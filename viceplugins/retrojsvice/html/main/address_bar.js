@@ -20,10 +20,11 @@ function goToAddress() {
     if(uri.indexOf("://") == -1) {
         uri = "http://" + uri;
     }
-    // The server passes everything after goto/ to the browser; '#' would end the path.
+    // The server decodes everything after goto-encoded/ and passes it to the browser, so that '#'
+    // and existing escapes such as %20 arrive unchanged.
     // Navigate a moment later, outside the click handler, so that the link's own href="#"
     // cannot cancel it.
-    pendingGotoHref = "%-pathPrefix-%/goto/" + encodeURI(uri).replace(/#/g, "%23");
+    pendingGotoHref = "%-pathPrefix-%/goto-encoded/" + encodeURIComponent(uri);
     setTimeout("window.location.href = pendingGotoHref", 100);
     // Show that something happens; if the page does not change, the link comes back
     gotoLinkElem.innerHTML = "Opening address...";

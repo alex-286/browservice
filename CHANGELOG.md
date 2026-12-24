@@ -15,6 +15,9 @@ and the [original releases page](https://github.com/ttalvitie/browservice/releas
   overrides the choice. Turning navigation forwarding off helps browsers that show a blank page
   instead of Browservice, such as Chrome and Firefox on iOS 12
   ([#1](https://github.com/alex-286/browservice/issues/1)).
+- The "Go to address" link in the bar below the view (phones, tablets and the PS3 browser) now
+  opens addresses with a `#` part or with escapes such as `%20` correctly. Before, both were
+  escaped once more, so the web site usually answered that the page does not exist.
 
 ## 0.9.14.0 (2026-12-19)
 

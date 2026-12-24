@@ -18,7 +18,7 @@ bool isWindowPagePath(const string& pathAfterHandle) {
     const string& rest = split[1];
     return
         rest.empty() || rest == "prev/" || rest == "next/" ||
-        rest.substr(0, 5) == "goto/";
+        rest.substr(0, 5) == "goto/" || rest.substr(0, 13) == "goto-encoded/";
 }
 
 }

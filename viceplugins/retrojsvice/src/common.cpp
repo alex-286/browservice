@@ -92,6 +92,30 @@ bool isNonEmptyNumericStr(const string& str) {
     return true;
 }
 
+string percentDecode(const string& str) {
+    auto hexValue = [](char c) {
+        if(c >= '0' && c <= '9') return c - '0';
+        if(c >= 'A' && c <= 'F') return c - 'A' + 10;
+        if(c >= 'a' && c <= 'f') return c - 'a' + 10;
+        return -1;
+    };
+
+    string ret;
+    for(size_t i = 0; i < str.size(); ++i) {
+        if(str[i] == '%' && i + 2 < str.size()) {
+            int high = hexValue(str[i + 1]);
+            int low = hexValue(str[i + 2]);
+            if(high != -1 && low != -1) {
+                ret.push_back((char)(16 * high + low));
+                i += 2;
+                continue;
+            }
+        }
+        ret.push_back(str[i]);
+    }
+    return ret;
+}
+
 namespace {
 
 void defaultLogCallback(
