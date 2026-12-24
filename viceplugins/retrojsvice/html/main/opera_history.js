@@ -5,9 +5,10 @@
 // Opera 10 also drops the navigation forwarding pages (prev/, next/) from its history, so its Back
 // button left Browservice. The main page therefore makes its own history entries in Opera, #r, #m
 // and #n in its address, stays on #m and tells the server when Back or Forward moves it away.
+// Without navigation forwarding (--vice-opt-navigation-forwarding=no), it leaves the history alone.
 var operaReload = false;
 var operaHistory = false;
-if(window.opera && window.history.navigationMode) {
+if(%-navigationForwarding-% && window.opera && window.history.navigationMode) {
     window.history.navigationMode = "compatible";
     if(window.location.hash != "") {
         operaReload = true;

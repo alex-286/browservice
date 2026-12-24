@@ -856,7 +856,8 @@ void Window::handleMainPageRequest_(MCE, shared_ptr<HTTPRequest> request) {
             pathPrefix_,
             curMainIdx_,
             validNonCharKeyList,
-            snakeOilKeyCipherKeyWrites
+            snakeOilKeyCipherKeyWrites,
+            setupNavigationForwarding_
         });
     } else {
         request->sendHTMLResponse(

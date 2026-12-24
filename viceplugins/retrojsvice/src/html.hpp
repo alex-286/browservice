@@ -28,6 +28,7 @@ struct MainHTMLData {
     uint64_t mainIdx;
     const string& nonCharKeyList;
     const string& snakeOilKeyCipherKeyWrites;
+    bool navigationForwarding;
 };
 void writeMainHTML(ostream& out, const MainHTMLData& data);
 
