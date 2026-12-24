@@ -41,3 +41,7 @@ GPUCache
 
 # Build artifacts copied back from WSL builds (tools/wsl)
 out
+
+# Python bytecode and editor settings
+__pycache__
+.vscode
