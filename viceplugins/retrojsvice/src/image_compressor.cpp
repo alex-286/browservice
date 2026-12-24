@@ -556,7 +556,9 @@ void ImageCompressor::sendCompressedImageNow(MCE,
     );
 
     compressedImageUpdated_ = false;
-    if(autoMode && !clientLossyRects_.empty()) {
+    // An unchanged image does not put off the refresh: the client gets one for
+    // every mouse movement over a page that stands still.
+    if(autoMode && kind != 'U' && !clientLossyRects_.empty()) {
         scheduleRefresh_(mce);
     }
     pump_(mce);

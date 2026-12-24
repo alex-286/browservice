@@ -18,6 +18,8 @@ and the [original releases page](https://github.com/ttalvitie/browservice/releas
 - The "Go to address" link in the bar below the view (phones, tablets and the PS3 browser) now
   opens addresses with a `#` part or with escapes such as `%20` correctly. Before, both were
   escaped once more, so the web site usually answered that the page does not exist.
+- With the image quality AUT, the picture now becomes sharp 0.7 seconds after the view stands
+  still even while the mouse moves. Before, it stayed blurry until the mouse stopped too.
 
 ## 0.9.14.0 (2026-12-19)
 
