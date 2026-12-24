@@ -817,6 +817,7 @@ void ImageCompressor::sendCompressedImageWait(MCE,
 void ImageCompressor::resetSentImages() {
     REQUIRE_API_THREAD();
     sentImages_.clear();
+    lossySends_.clear();
 }
 
 void ImageCompressor::stopFetching() {

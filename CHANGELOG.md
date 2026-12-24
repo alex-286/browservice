@@ -20,6 +20,8 @@ and the [original releases page](https://github.com/ttalvitie/browservice/releas
   escaped once more, so the web site usually answered that the page does not exist.
 - With the image quality AUT, the picture now becomes sharp 0.7 seconds after the view stands
   still even while the mouse moves. Before, it stayed blurry until the mouse stopped too.
+- Reloading the page in the client browser right after scrolling no longer makes AUT lower its
+  JPEG quality on a fast connection.
 
 ## 0.9.14.0 (2026-12-19)
 

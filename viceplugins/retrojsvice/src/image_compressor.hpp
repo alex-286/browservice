@@ -92,7 +92,7 @@ public:
         shared_ptr<CompressedImage> patch;
     };
 
-    // Supported values: 10..100 for JPEG and 101 for PNG.
+    // Supported values: 10..100 for JPEG, 101 for PNG and AutoQuality.
     int quality();
     void setQuality(MCE, int quality);
 
